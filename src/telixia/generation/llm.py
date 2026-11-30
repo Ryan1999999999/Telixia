@@ -54,10 +54,12 @@ def _is_rate_limit(e: Exception) -> bool:
 
 # providers reached through the OpenAI SDK: (key variable in .env, base URL)
 OPENAI_COMPATIBLE = {
+    "nvidia": ("NVIDIA_API_KEY", "https://integrate.api.nvidia.com/v1"),
     "gemini": ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai/"),
     "grok": ("XAI_API_KEY", "https://api.x.ai/v1"),
+    "groq": ("GROQ_API_KEY", "https://api.groq.com/openai/v1"),
 }
-DEFAULT_MODELS = {"mistral": "mistral-small-latest", "gemini": "gemini-flash-latest", "grok": "grok-4.3"}
+DEFAULT_MODELS = {"mistral": "mistral-small-latest", "gemini": "gemini-flash-latest", "grok": "grok-4.3", "groq": "openai/gpt-oss-120b"}
 
 
 class LLMClient:
@@ -71,6 +73,8 @@ class LLMClient:
         self.temperature = float(_env("LLM_TEMPERATURE", "0.1")) if temperature is None else temperature
         self.max_tokens = int(_env("LLM_MAX_TOKENS", "600")) if max_tokens is None else max_tokens
         self.reasoning_effort = _env("LLM_REASONING_EFFORT", "none")
+        if self.reasoning_effort.lower() in ("off", "default"):   # do not send the parameter
+            self.reasoning_effort = ""
         self.min_interval = float(_env("LLM_MIN_INTERVAL", "1.1"))
         self.max_retries = 5
         self.last_usage = None
@@ -128,8 +132,12 @@ class LLMClient:
                                        "Activate API access in the provider console, or change LLM_PROVIDER "
                                        "in .env.") from None
                 attempt += 1
-                if not _is_rate_limit(e) or attempt >= self.max_retries:
+                if not _is_rate_limit(e):
                     raise
+                if attempt >= self.max_retries:
+                    body = getattr(getattr(e, "response", None), "text", "") or str(e)
+                    raise RuntimeError(f"{self.provider}: rate limit / quota still exceeded after "
+                                       f"{attempt} tries (HTTP 429). Details: {body[:400]}") from None
                 time.sleep(2 ** attempt)                  # 2, 4, 8, 16 s
 
         def chain():

@@ -48,4 +48,12 @@ Date: 2026-11-30 17:48 | generator: `nvidia:mistralai/mistral-large-4-1t-a52b` |
 
 ## Reading
 
-_To complete: what do the scores say, which questions fail and why?_
+**Overall:** faithfulness 0.99, answer relevancy 0.93, context recall 1.00 on 15 hand-validated questions; the averages meet every threshold of the evaluation sheet (0.85 / 0.80 / 0.80), with 2 individual score(s) below (analysed below). All out-of-scope questions are refused with the fixed sentence, and every in-scope answer carries valid citations.
+
+**Retrieval is not the bottleneck:** a ground-truth chunk is retrieved for every question and context recall is 1.00 everywhere; the dense first stage + cross-encoder brings the right section, including the hard Q8 (14-day CGA rule vs the 21-day rule of other contracts).
+
+**Lowest scores:** Q2 faithfulness 0.80: the answer lists the eligible offers (Open, 4G Home, 5G+ Home); these terms are in the cited context, so this is most likely a judge false negative. Lowest answer relevancy: the answer is correct but more specific than the question (exact offer name, extra 'no commitment' fact); the metric penalises the added precision.
+
+**Limits:** 15 questions (1.00 is a ceiling, not a proof), one LLM judge, mostly single-fact single-document questions. Next: multi-document questions, more exact-term questions, and a few judge scores checked by hand.
+
+**Latency:** median TTFT 25 s (p95 87 s) comes from the free API queue and ~5,000 context tokens; retrieval + reranking take ~1 s on CPU.
