@@ -1,0 +1,374 @@
+[
+  {
+    "id": "Q1",
+    "question": "Quel est le prix mensuel de l'offre 4G Home 200 Go ?",
+    "lang": "fr",
+    "category": "paraphrase",
+    "expected_title": "(RC) 4G Home",
+    "expected_section": "Prix",
+    "ground_truth": "Le prix mensuel de l'Offre 4G Home 200 Go est de 42,99 € TTC/mois.",
+    "ground_truth_contexts": [
+      "9f871244-31d3-53ac-a9f0-d12204c896d6",
+      "731a245b-d69b-5b8e-ad69-88abc10e12be"
+    ],
+    "ground_truth_chunk_keys": [
+      "internet_4g_home::c0006",
+      "internet_4g_home::c0007"
+    ],
+    "reference_context": "[(RC) 4G Home | Prix]\n|  | Tarif TTC/mois |\n| --- | --- |\n| Offre 4G Home 200 Go | 42,99 € |\n| Option 4G Home 200 Go | 10 € |\n| SMS | L'envoi de SMS est autorisé et facturé en hors forfait (sous réserve de compatibilité du terminal). L'émission de SMS depuis la France métropolitaine vers le mobile d'un opérateur métropolitain situé en France métropolitaine sera facturée à 0,10 €/SMS en heures creuses (du lundi au jeudi de 21h30 à 8h00 et le week- end, du vendredi 21h30 au lundi 8h00) et 0,13 €/SMS en heures pleines. La réception de SMS est autorisée et gratuite. |\n\n1 Article 102, paragraphe 3, de la directive (UE) 2018/1972 du Parlement européen et du Conseil du 11 décembre 2018 établissant le code des communications électroniques européen (JO L 321 du 17.12.2018, p.36).",
+    "validated": true,
+    "drafted_by": "nvidia:mistralai/mistral-large-4-1t-a52b"
+  },
+  {
+    "id": "Q2",
+    "question": "Combien coûte le forfait 500 Go 5G+ pour un client qui a une offre Internet Orange ?",
+    "lang": "fr",
+    "category": "paraphrase",
+    "expected_title": "(RC) Forfait 500 Go 5G+",
+    "expected_section": "Prix",
+    "ground_truth": "Pour un client détenteur d'une Offre Internet Orange, le Forfait 500 Go 5G+ coûte 69,99 € par mois.",
+    "ground_truth_contexts": [
+      "a211f6e5-80d2-5fb1-be03-a0ffa36c96ba",
+      "5c070fc8-765b-5c2d-bb7a-f728bffb2503"
+    ],
+    "ground_truth_chunk_keys": [
+      "mobile_forfait_500_go_5g::c0008",
+      "mobile_forfait_500_go_5g::c0009"
+    ],
+    "reference_context": "[(RC) Forfait 500 Go 5G+ | Prix]\nTarifs par mois\n\n| Forfait 500 Go 5G+ |  |  |  |\n| --- | --- | --- | --- |\n| Client non-détenteur d'une Offre Internet Orange, Open, 4G Home ou 5G+ Home | 84,99 € | Client détenteur d'une Offre Internet Orange, Open, 4G Home ou 5G+ Home | 69,99 € |\n\nEn cas de résiliation de l'offre internet, Open, 4G Home ou 5G+ Home Orange à laquelle ce forfait est associé ou en cas de demande de suppression de l'association de ce forfait avec cette offre, le prix mensuel de l'offre sera majoré de 15 €. Frais d'activation l'activation d'une option Multi-SIM.",
+    "validated": true,
+    "drafted_by": "nvidia:mistralai/mistral-large-4-1t-a52b"
+  },
+  {
+    "id": "Q3",
+    "question": "Le prix de la location de la Livebox est-il inclus dans l'offre Livebox Max ?",
+    "lang": "fr",
+    "category": "paraphrase",
+    "expected_title": "(RC) Offre Livebox Max",
+    "expected_section": "Prix",
+    "ground_truth": "Oui, le prix de la location Livebox de 3 €/mois est inclus dans l'offre Livebox Max.",
+    "ground_truth_contexts": [
+      "78f53795-1926-5421-9536-f1e1806aebf6",
+      "b063c7a7-852b-5829-a2ab-a45089053159"
+    ],
+    "ground_truth_chunk_keys": [
+      "internet_offre_livebox_max::c0008",
+      "internet_offre_livebox_max::c0009"
+    ],
+    "reference_context": "[(RC) Offre Livebox Max | Prix]\n|  | Tarifs/mois |\n| --- | --- |\n| Fibre | 57,99 € |\n| ADSL/VDSL2 | 57,99 € |\n\nLe prix de la location Livebox de 3 €/mois est inclus. Des frais de construction pour raccordement à l'ADSL/VDSL2 de 119 € peuvent être facturés en cas de déplacement technicien nécessaire (diagnostiqué au moment de la souscription).\n\n■Frais d'activation :\n\n- Frais de mise en service de l'offre (appliqués si 1re souscription à une offre internet Orange) : 49 € - Le Second Décodeur TV ou Répéteur Wifi : 10 € chacun - Le Décodeur Home Cinema : 50 € - Les Enceintes Immersives : 80 € (pour les clients avec l'offre Livebox Max et le Décodeur Home Cinema).",
+    "validated": true,
+    "drafted_by": "nvidia:mistralai/mistral-large-4-1t-a52b"
+  },
+  {
+    "id": "Q4",
+    "question": "Le forfait 500 Go 5G+ est-il disponible sans engagement ?",
+    "lang": "fr",
+    "category": "paraphrase",
+    "expected_title": "(RC) Forfait 500 Go 5G+",
+    "expected_section": "Durée, renouvellement, résiliation",
+    "ground_truth": "Non, le forfait 500 Go 5G+ n'est pas disponible sans engagement : il est disponible uniquement avec engagement vingt-quatre (24) mois.",
+    "ground_truth_contexts": [
+      "84c59c90-bd79-538d-870d-ecb39032c29f",
+      "8ec8c045-0864-5800-af68-084360c579ea"
+    ],
+    "ground_truth_chunk_keys": [
+      "mobile_forfait_500_go_5g::c0010",
+      "mobile_forfait_500_go_5g::c0011"
+    ],
+    "reference_context": "[(RC) Forfait 500 Go 5G+ | Durée, renouvellement, résiliation]\nDurée et renouvellement Le forfait 500 Go 5G+ est disponible uniquement avec engagement vingt-quatre (24) mois, en version avec mobile ou en version forfait seul. Une fois la période d'engagement terminée, le forfait est reconduit tacitement de manière mensuelle. Résiliation Le Client peut mettre fin au contrat d'abonnement en contactant son Service Clients ou en faisant une demande de Portabilité à un autre opérateur auprès duquel il souscrit un nouveau contrat. Entre la demande de résiliation et sa prise d'effet, le Client reste redevable des redevances mensuelles dues au titre du contrat ainsi que des communications passées et des options souscrites. Lorsque le Client engagé vingt-quatre (24) mois ayant bénéficié avec son forfait de la vente d'un terminal à prix préférentiel résilie, sauf motif légitime son contrat d'abonnement :\n\n- Avant la fin du 12e mois : les redevances mensuelles restant dues jusqu'au 12e mois inclus ainsi que 20 %\n\ndes redevances mensuelles restant dues à compter du 13e mois deviennent immédiatement exigibles. - Après le 12e mois : 20 % des redevances mensuelles restant dues deviennent immédiatement exigibles.\n\nOrange Restricted\n\nCaractéristiques à l'attention des utilisateurs finaux handicapés\n\n■ dans nos boutiques labellisées et nos autres boutiques Orange : https://agence.orange.fr/?service=autonomie ■ par téléphone : 0 800 112 233 (service et appel gratuits) ou par visioconférence en Langue des Signes\n\nFrançaise (LSF), Langage Parlé Complété (LPC) et texte/braille, du lundi au vendredi de 9h à 18h : https://autonomie.orange.fr/#home ■ par e-mail : offres.autonomie@orange.com. Des informations sur nos solutions d'accessibilité ? https://boutique.orange.fr/informations/accessibilite-autonomie/.",
+    "validated": true,
+    "drafted_by": "nvidia:mistralai/mistral-large-4-1t-a52b"
+  },
+  {
+    "id": "Q5",
+    "question": "Y a-t-il des frais de résiliation pour la 4G Home ?",
+    "lang": "fr",
+    "category": "paraphrase",
+    "expected_title": "(RC) 4G Home",
+    "expected_section": "Durée, renouvellement, résiliation",
+    "ground_truth": "Non, aucun frais de résiliation n'est appliqué pour l'Offre et l'Option 4G Home 200 Go, qui sont sans engagement.",
+    "ground_truth_contexts": [
+      "44869ab4-2fc4-5325-b762-55c6baab3520",
+      "52634c22-5208-520d-a0a5-80f3a5a8b2ac"
+    ],
+    "ground_truth_chunk_keys": [
+      "internet_4g_home::c0008",
+      "internet_4g_home::c0009"
+    ],
+    "reference_context": "[(RC) 4G Home | Durée, renouvellement, résiliation]\nL'Offre et l'Option 4G Home 200 Go sont sans engagement. Aucun frais de résiliation n'est appliqué. L'Offre et l'Option 4G Home 200 Go sont mis à disposition sous 30 jours à compter de la date de souscription.\n\nConditions de résiliation à l'initiative du Client La résiliation du contrat d'abonnement prend effet dans les dix jours suivant la réception de la demande de résiliation par Orange. Dans l'intervalle, l'abonné reste redevable de l'abonnement avec ou sans forfait. Votre Espace Client ou l'application mobile Orange et moi vous permettent de consulter la liste de vos offres et options détenues.\n\nCaractéristiques à l'attention des utilisateurs finaux handicapés\n\n■dans nos boutiques labellisées et nos autres boutiques Orange : https://agence.orange.fr/?service=autonomie\n\nSignes Française (LSF), Langage Parlé Complété (LPC) et texte/braille, du lundi au vendredi de 9h à 18h : https://autonomie.orange.fr/#home ■par e-mail : offres.autonomie@orange.com\n\n■des informations sur nos solutions d'accessibilité :\n\nhttps://boutique.orange.fr/informations/accessibilite-autonomie/.",
+    "validated": true,
+    "drafted_by": "nvidia:mistralai/mistral-large-4-1t-a52b"
+  },
+  {
+    "id": "Q6",
+    "question": "Quelle est la durée d'engagement de l'offre Série Spéciale Livebox Fibre ?",
+    "lang": "fr",
+    "category": "paraphrase",
+    "expected_title": "(RC) Offre Série Spéciale Livebox Fibre",
+    "expected_section": "Durée, renouvellement, résiliation",
+    "ground_truth": "L'offre Série Spéciale Livebox Fibre comporte un engagement initial de douze (12) mois.",
+    "ground_truth_contexts": [
+      "155acd32-e576-5ed1-b434-0bfaefc7b7a8"
+    ],
+    "ground_truth_chunk_keys": [
+      "internet_offre_serie_speciale_livebox_fibre::c0007"
+    ],
+    "reference_context": "[(RC) Offre Série Spéciale Livebox Fibre | Durée, renouvellement, résiliation]\nEngagement initial de douze (12) mois. Conditions de résiliation à l'initiative du Client : En cas de souscription d'une offre engageante sur douze (12) mois et lorsque l'abonné résilie avant la fin de la période initiale, sauf motifs légitimes visés aux Conditions générales d'abonnement, les redevances d'abonnement restant à courir jusqu'à l'expiration de cette période deviennent immédiatement exigibles. Des frais de résiliation s'appliquent d'un montant de 50 €.\n\nCaractéristiques à l'attention des utilisateurs finaux handicapés\n\nhttps://autonomie.orange.fr/#home ■par e-mail : offres.autonomie@orange.com. ■des informations sur nos solutions d'accessibilité :\n\nhttps://boutique.orange.fr/informations/accessibilite-autonomie/.",
+    "validated": true,
+    "drafted_by": "nvidia:mistralai/mistral-large-4-1t-a52b"
+  },
+  {
+    "id": "Q7",
+    "question": "Comment résilier l'option internet tranquillité 50 Mo ?",
+    "lang": "fr",
+    "category": "paraphrase",
+    "expected_title": "(CS) Option internet tranquillité 50 Mo et Option internet mobile 1Go",
+    "expected_section": "Article 6",
+    "ground_truth": "Le Client peut résilier l'Option internet tranquillité 50 Mo par simple appel à son Service Clients mobile. Le Service sera résilié dans les 24h suivant la résiliation par le Client.",
+    "ground_truth_contexts": [
+      "19285102-00b9-557a-b285-302b895ad0c6"
+    ],
+    "ground_truth_chunk_keys": [
+      "mobile_option_internet_tranquillite_50_mo_et_option_internet_mobile_1go::c0008"
+    ],
+    "reference_context": "[(CS) Option internet tranquillité 50 Mo et Option internet mobile 1Go | Article 6. RÉSILIATION DE L'OPTION]\nLe Client peut résilier l'abonnement à l'Option qu'il a souscrite par simple appel à son Service Clients mobile. Le Service sera résilié dans les 24h suivant la résiliation par le Client. Dans l'intervalle, le Client reste redevable de l'abonnement à l'Option et de toutes les communications passées dans ce cadre. La résiliation de l'Option n'entraîne pas la résiliation de plein droit du contrat d'abonnement à l'offre mobile Orange.\n\nÉdition du 18/05/2017\n\nOrange, Société Anonyme au capital de 10 640 226 396 € 78, rue Olivier de Serres 75015 Paris - RCS Paris 380 129 866\n\ndocument retiré depuis le 09/01/19 document retiré depuis le 09/01/19",
+    "validated": true,
+    "drafted_by": "nvidia:mistralai/mistral-large-4-1t-a52b"
+  },
+  {
+    "id": "Q8",
+    "question": "What is the withdrawal period after the delivery of equipment bought remotely with an Orange subscription?",
+    "lang": "en",
+    "category": "paraphrase",
+    "expected_title": "(CGA) Services Internet et Mobiles",
+    "expected_section": "Article 5",
+    "ground_truth": "The withdrawal period is fourteen (14) calendar days from the day after the delivery of the Equipment for a contract subscribed at a distance.",
+    "ground_truth_contexts": [
+      "e2fa4e53-9b63-5968-8c83-f2f7c6599ad3",
+      "de74ae92-e5f7-559b-8584-6b4c6cf225f9",
+      "bd1f4eeb-b6f9-505b-a87f-772cebdc1b7c",
+      "612200ff-81c5-57cf-9585-c62a6c9b2092",
+      "ce37cdb5-2dc6-5d22-a8a5-63347d9ff62b",
+      "5037ff57-3b25-5449-884c-dea0d63aa54c",
+      "667e0ec0-9a5a-5ec5-995b-e3b9e5f9d6ba",
+      "76141403-dc07-55b1-8e02-0dddd438be2c",
+      "fe004600-c976-5bdd-bf89-b8874bc7d43c"
+    ],
+    "ground_truth_chunk_keys": [
+      "internet_services_internet_et_mobiles::c0021",
+      "internet_services_internet_et_mobiles::c0022",
+      "internet_services_internet_et_mobiles::c0023",
+      "internet_services_internet_et_mobiles::c0094",
+      "internet_services_internet_et_mobiles::c0095",
+      "internet_services_internet_et_mobiles::c0127",
+      "internet_services_internet_et_mobiles::c0136",
+      "internet_services_internet_et_mobiles::c0152",
+      "internet_services_internet_et_mobiles::c0153"
+    ],
+    "reference_context": "[(CGA) Services Internet et Mobiles | Article 5. Description du service]\nLe Service Internet comprend:\n\n• \u0007Un service d'accès à internet • \u0007Le cas échéant, un service de communications interpersonnelles et d'accès à Orange TV.\n\nbancaire ou postal au nom du titulaire du Contrat; - \u0007Un justificatif de domicile à son nom. 2.2 En cas de souscription à distance, le Client doit transmettre à Orange, si cela lui est demandé et au plus tard dans un délai de quinze (15) jours à compter de la date de souscription du Contrat, les copies recto verso des pièces justificatives listées à l'article 2.1, un exemplaire du Contrat accompagné du mandat de prélèvement SEPA renseignés : A défaut, Orange pourra suspendre le Contrat dans les conditions de l'article 12.2. Dans le cas où le Client a acheté un Matériel associé à la souscription du Service, le Client sera alors facturé par Orange de la différence entre le prix du Matériel sans souscription du Service (le paiement dû) et le prix déjà payé du Matériel. Cette facturation et le débit de cette somme interviendront au plus tard sous quatre-vingt-dix (90) jours à compter du défaut de communication des pièces justificatives. Dans ce cadre, le Client autorise Orange à le débiter de la somme ainsi facturée, à partir des coordonnées bancaires qu'il a communiquées à l'occasion de son achat à distance. 2.3 Le Client qui souscrit le Contrat à distance a la faculté d'exercer son droit de rétractation en contactant le service clients dans un délai de quatorze (14) jours calendaires à compter du lendemain de la livraison de l'Equipement mis à disposition ou du Matériel acheté (à compter de l'acceptation de la commande en cas de eSIM ou de changement d'offre sans changement d'Equipement). En cas de commande en ligne, une fonctionnalité de rétractation en ligne dans le suivi de la commande est accessible par le Client conformément à la règlementation en vigueur. Dans cette hypothèse, les Equipements doivent être retournés dans les quatorze (14) jours suivant la rétractation, à l'adresse suivante :\n\nLe Service Mobile comprend :\n\n• \u0007Un service d'accès à internet ; • \u0007Le cas échéant, un service de communications interpersonnelles.\n\n[(CGA) Services Internet et Mobiles | Article 5. Tarifs]\nLe Service TV est soit inclus dans le Service du Client, soit proposé en option du Service du Client dont le tarif figure dans la documentation tarifaire en vigueur au moment de la souscription. Les Options TV sont proposées en plus du Service TV. Leurs tarifs (et le cas échéant les frais d'activation) et leurs contenus sont définis dans la documentation tarifaire en vigueur au moment de la souscription de cette Option TV. Ces documentations tarifaires sont disponibles sur le site orange.fr. Si l'Option TV fait l'objet d'un avantage tarifaire pendant une durée supérieure à deux mois et est conditionné à la création et/ou l'activation d'un compte, alors le Client dispose d'un délai de dix (10) jours à compter de la souscription dudit Option pour activer ou créer son compte sur le site de l'éditeur. A défaut, la souscription de l'Option TV par le Client est réputée ne pas avoir eu lieu et les paiements réalisés par le Client au titre de cette Option TV lui seront remboursés. L'Option TV et les autres options sont facturées sur la facture Orange du Client. Les conditions de paiement sont définies dans les conditions générales d'abonnement du Service souscrit par le Client ou le cas échéant dans les conditions spécifiques liées à l'option souscrite par le Client. Pour la VOD, le paiement du contenu audiovisuel loué ou acheté par le Client se fera par :\n\n- \u0007Nécessite pour son visionnage sur PC Windows ou Mac,\n\nl'installation gratuite du logiciel Mon Lecteur VOD ; - \u0007L'identification du Client titulaire du compte d'Orange TV ;\n\net Orange Restricted - \u0007Peut être réalisé pendant toute la durée de visionnage\n\n[(CGA) Services Internet et Mobiles | Article 5. \u0007Cookies/Données personnelles]\nLe Client est informé que des cookies ou technologies similaires sont utilisés afin de permettre son identification. Cette identification est nécessaire à la fourniture de certaines Solutions de paiement Orange. Si le Client bloque la dépose de tous les cookies notamment en paramétrant son navigateur, Orange ne sera alors plus en mesure de lui fournir les Solutions de paiement Orange. Des données personnelles concernant le Client sont collectées et traitées par Orange afin de l'identifier lors de ses achats de Services de Tiers marchands avec utilisation des Solutions de paiement Orange et de lutter contre toute fraude ou tentative de fraude. Ces données pourront être transmises au Tiers marchand et à tout prestataire concerné pour les seuls besoins de la fourniture desdits Services de Tiers marchands. L'achat de certains Services de Tiers marchands peut requérir que des données personnelles soient collectées directement par le Tiers marchand. Dans cette hypothèse, la collecte et les traitements ultérieurs ont lieu sous la seule responsabilité du Tiers marchand qui devra solliciter le Client pour l'exercice de ses droits sur ses données.",
+    "validated": true,
+    "drafted_by": "nvidia:mistralai/mistral-large-4-1t-a52b"
+  },
+  {
+    "id": "Q9",
+    "question": "How many days do I have to withdraw after ordering a phone change remotely?",
+    "lang": "en",
+    "category": "paraphrase",
+    "expected_title": "(CS) Changement de mobile",
+    "expected_section": "Article 4",
+    "ground_truth": "You have twenty-one (21) calendar days from the date of the order to exercise your right of withdrawal for the Changement de mobile offer.",
+    "ground_truth_contexts": [
+      "025623b6-dc09-570a-a479-27ecdcd659f8",
+      "69fd62e3-d60f-5b39-9e93-44f7c3f69fdf",
+      "cb31d07d-6dbf-5095-b7e4-400a209411f9"
+    ],
+    "ground_truth_chunk_keys": [
+      "mobile_changement_de_mobile::c0007",
+      "mobile_changement_de_mobile::c0008",
+      "mobile_changement_de_mobile::c0009"
+    ],
+    "reference_context": "[(CS) Changement de mobile | Article 4. Droit de rétractation en cas de vente à distance]\nConformément aux dispositions en vigueur du Code de la consommation, le Client qui souscrit à distance a la faculté d'exercer son droit de rétractation en contactant le service clients Orange dans un délai de vingt-et-un (21) jours calendaires à compter de la date de la commande. En cas de commande d'équipements, ceux-ci doivent être retournés dans les quatorze jours suivant la rétractation, à l'adresse suivante :\n\nLes frais de retour des éventuels équipements sont à la charge du Client. Orange remboursera au Client les paiements effectués dans les 14 jours qui suivent la demande de rétractation. Toutefois, Orange pourra facturer au Client les éventuels usages (prorata d'abonnement et communications non incluses) effectués pendant le délai de rétractation. Orange différera le remboursement des mobiles et/ou des accessoires jusqu'à réception du matériel ou jusqu'à ce que le Client ait fourni une preuve d'expédition du matériel, la date retenue étant celle du premier de ces faits.\n\nKUEHNE + NAGEL Logistics/FTT Service retour - Distripôle zone d'activité Paris Sud\n\nSecteur 3 Bât A 77127 LIEUSAINT\n\nOrange, en tant que vendeur, est tenu des défauts de conformité du bien au contrat dans les conditions de l'article L 217-4 et suivants du code de la consommation, et des défauts cachés de la chose vendue dans les conditions prévues aux articles 1641 et suivants du Code civil.\n\nSi vous agissez en garantie légale de conformité, en tant que consommateur :\n\n- vous bénéficiez d'un délai de deux ans à compter de la délivrance du bien pour agir ;\n\n- \u0007vous pouvez choisir entre la réparation ou le remplacement du bien, sous réserve des conditions de coût\n\nprévues par l'article L 217-9 du code de la consommation ;\n\n- \u0007vous êtes dispensé de rapporter la preuve de l'existence du défaut de conformité du bien durant les six\n\nmois suivant la délivrance du bien. Ce délai est porté à vingt-quatre mois à compter du 18 mars 2016, sauf pour les biens d'occasion ;\n\n- \u0007vous pouvez décider de mettre en œuvre la garantie contre les défauts cachés de la chose vendue au sens\n\nde l'article 1641 du Code civil. Dans cette hypothèse, vous pouvez choisir entre la résolution de la vente ou une réduction du prix de vente, conformément à l'article 1644 du Code civil. La garantie légale de conformité s'applique indépendamment de la garantie commerciale éventuellement consentie.\n\nOrange SA au capital de 10 640 226 396 € 111, quai du Président Roosevelt 92130 Issy-les-Moulineaux - 380 129 866 RCS Nanterre Réf. : 2408-GFHQABQY - EAN : 11004561 - SCF : 229 141.",
+    "validated": true,
+    "drafted_by": "nvidia:mistralai/mistral-large-4-1t-a52b"
+  },
+  {
+    "id": "Q10",
+    "question": "What is the maximum 4G+ download speed on the 500 GB 5G+ plan?",
+    "lang": "en",
+    "category": "paraphrase",
+    "expected_title": "(RC) Forfait 500 Go 5G+",
+    "expected_section": "Services et équipements",
+    "ground_truth": "The maximum theoretical 4G+ download speed on the Forfait 500 Go 5G+ is up to 655 Mbit/s.",
+    "ground_truth_contexts": [
+      "05f45db5-c960-5766-b34e-799115f49315",
+      "5c605366-e31f-526d-b44a-23bcb8ac7dfb",
+      "8eff5021-f53e-55f4-9cfe-fa0ff18aa6b0",
+      "2ecd89b7-e16a-5407-a8a3-037284c8a733",
+      "78b059c1-207d-58b9-bc17-7f5a96f309f9",
+      "dc16d727-2a78-586d-bde1-af0459f5536f",
+      "cd29832b-8ed0-57cb-a557-c8b47b415a5f"
+    ],
+    "ground_truth_chunk_keys": [
+      "mobile_forfait_500_go_5g::c0001",
+      "mobile_forfait_500_go_5g::c0002",
+      "mobile_forfait_500_go_5g::c0003",
+      "mobile_forfait_500_go_5g::c0004",
+      "mobile_forfait_500_go_5g::c0005",
+      "mobile_forfait_500_go_5g::c0006",
+      "mobile_forfait_500_go_5g::c0007"
+    ],
+    "reference_context": "[(RC) Forfait 500 Go 5G+ | Services et équipements]\nLe forfait 500 Go 5G+ est disponible sous forme de forfait mobile ou forfait mobile pour Clients détenteurs d'une Offre Internet Orange, Open, 4G Home ou 5G+ Home. Ce forfait est disponible avec l'ensemble des couvertures réseaux d'Orange GSM/GPRS/EDGE/3G/3G+/4G/4G+/5G et la couverture réseau 5G+ d'Orange pour les forfaits 5G, pour un usage depuis un mobile compatible. Les technologies des réseaux d'Orange (par exemple 2G/3G/4G/5G) sont susceptibles d'évoluer et/ou de s'arrêter en raison d'une décision d'Orange et/ou d'un opérateur de communications électroniques partenaire et/ou d'une autorité. En cas d'arrêt d'un des réseaux mobiles, Orange y substituera un réseau mobile ayant des performances au moins équivalentes en termes de qualité de service. Il appartient au Client de s'équiper d'un terminal compatible avec les technologies réseau en cours d'usage sur les réseaux d'Orange. Forfait réservé aux Clients résidant en France métropolitaine ou pouvant justifier d'un lien stable avec la France métropolitaine.\n\nLe forfait 500 Go 5G+ inclut les services suivants :\n\n|  | Depuis la France | Depuis l'Europe & les DOM | Depuis l'étranger * |\n| --- | --- | --- | --- |\n|  | métropolitaine |  |  |\n| Internet mobile | 500 Go Débit réduit au-delà | 200 Go Débit réduit au-delà Indépendant du volume en France | 40 Go Hors forfait au-delà |\n| Appels vers la France et l'Europe | Illimités | Illimités |  |\n| SMS/MMS vers la France et l'Europe | Illimités | Illimités |  |\n| Appels vers l'International | Illimités vers l'Europe, USA et le Canada | Illimités vers l'Europe |  |\n|  | Illimités vers les fixes de plus de 110 destinations |  |  |\n| SMS/MMS International | Illimités vers l'Europe | - |  |\n\n* Afrique du Sud, Albanie, Algérie, Arabie Saoudite, Argentine, Arménie, Australie, Tasmanie, Bangladesh, Bénin, Biélorussie, Bosnie-Herzégovine, Botswana, Brésil, Burkina Faso, Cambodge, Cameroun, Canada, Centrafrique, Chili, Chine, Hong Kong, Macao, Colombie, République Démocratique du Congo, Corée du Sud, Costa Rica, Côte d'Ivoire, Émirats arabes unis, Équateur, Alaska, Hawaï, États-Unis, Gabon, Géorgie, Guatemala, Guinée- Bissau, Guinée-Conakry, Honduras, Inde, Indonésie, Israël, Japon, Jordanie, Kosovo, Laos, Macédoine du nord, Madagascar, Malaisie, Mali, Maroc, Mexique, Monténégro, Nicaragua, Iles Chatham, Nouvelle-Zélande, Ouzbékistan, Pakistan, Pérou, Philippines, Porto Rico, Russie, Salvador, Sénégal, Serbie, Singapour, Taïwan, Thaïlande, Tunisie, Turquie, Chypre du Nord (turque), Uruguay, Vietnam.\n\nOrange Restricted\n\n| Options et services |  |\n| --- | --- |\n| Engagement | Engagement 24 mois |\n| Multi-SIM Internet +1 Go | Fournie sur demande |\n| Multi-SIM Internet extra +1 Go | Fournie sur demande |\n| Option eSIM Watch | Fournie sur demande |\n| Prêt de smartphone | Prêt d'un top smartphone en cas de panne, de casse ou de test |\n| Avantages | Téléphone à prix préférentiel à l'acquisition |\n|  | Renouvellement du téléphone à prix préférentiel en cas de réengagement |\n\n[(RC) Forfait 500 Go 5G+ | Services et équipements (suite 2)]\nLa Bande passante dédiée : en zone de couverture 5G+ quand la cellule, auquel l'utilisateur est rattaché, est fortement sollicitée par un nombre important d'utilisateurs (ce qui est susceptible de se produire dans les zones de forte affluence épisodique) et/ou par la simultanéité d'usages très consommateurs de bande passante réseau (ex : téléchargements de vidéos) le Client bénéficiera d'une bande passante dédiée aux clients de l'offre 500 Go 5G+.\n\nGSM, GPRS, EDGE, 3G, 3G+, 4G, 4G+, 5G et 5G+ sous réserve de disposer d'un mobile et forfait compatibles.\n\n| Technologie (accessible dans les | Débit maximum théorique | Débit maximum théorique |\n| --- | --- | --- |\n| villes déployées) | en réception | en émission |\n| 3G+ | Jusqu'à 21 Mbit/s | Jusqu'à 5,8 Mbit/s |\n| 4G | Jusqu'à 150 Mbit/s | Jusqu'à 75 Mbit/s |\n| 4G+ | Jusqu'à 655 Mbit/s | Jusqu'à 200 Mbit/s |\n| 5G - 2,1 GHz | Jusqu'à 655 Mbit/s | Jusqu'à 200 Mbit/s |\n| 5G+ - 3,5 GHz | Jusqu'à 1,5 Gbit/s | Jusqu'à 200 Mbit/s |",
+    "validated": true,
+    "drafted_by": "nvidia:mistralai/mistral-large-4-1t-a52b"
+  },
+  {
+    "id": "Q11",
+    "question": "Le prix de la location Livebox est-il inclus dans l'offre Cheat_Code_Fibre_18_26 ?",
+    "lang": "fr",
+    "category": "exact",
+    "expected_title": "(RC) Offre Cheat_Code_Fibre_18_26",
+    "expected_section": "Prix",
+    "ground_truth": "Oui, le prix de la location Livebox de 3 €/mois est inclus dans l'offre Cheat_Code_Fibre_18_26.",
+    "ground_truth_contexts": [
+      "4c655a92-f7af-5678-b76a-9157566db4bd",
+      "7cabfc01-83b2-5f8a-9aba-e4be5de3fef0"
+    ],
+    "ground_truth_chunk_keys": [
+      "internet_offre_cheat_code_fibre_18_26::c0007",
+      "internet_offre_cheat_code_fibre_18_26::c0008"
+    ],
+    "reference_context": "[(RC) Offre Cheat_Code_Fibre_18_26 | Prix]\n|  | Offre Cheat_Code_Fibre_18_26 |\n| --- | --- |\n| Tarif/mois | 49,99 € |\n| Option Décodeur TV | 5 €/mois, sur demande |\n| Appli TV d'Orange | Offerte sur demande |\n\nLe prix de la location Livebox de 3 €/mois est inclus.",
+    "validated": true,
+    "drafted_by": "nvidia:mistralai/mistral-large-4-1t-a52b"
+  },
+  {
+    "id": "Q12",
+    "question": "Quel est le montant des frais de construction pour un raccordement ADSL/VDSL2 avec la Livebox Up ?",
+    "lang": "fr",
+    "category": "exact",
+    "expected_title": "(RC) Offre Livebox Up",
+    "expected_section": "Prix",
+    "ground_truth": "Pour l'offre Livebox Up, des frais de construction pour raccordement à l'ADSL/VDSL2 de 119 € peuvent être facturés en cas de déplacement technicien nécessaire.",
+    "ground_truth_contexts": [
+      "b35d854d-93f3-5b5f-937c-cc3747accbe9",
+      "82fdb9b1-24cd-57fd-aecc-0b6b6614d10b"
+    ],
+    "ground_truth_chunk_keys": [
+      "internet_offre_livebox_up::c0008",
+      "internet_offre_livebox_up::c0009"
+    ],
+    "reference_context": "[(RC) Offre Livebox Up | Prix]\n|  | Tarifs/mois |\n| --- | --- |\n| Fibre | 51,99 € |\n| ADSL/VDSL2 | 51,99 € |\n\nLe prix de la location Livebox de 3 €/mois est inclus. Des frais de construction pour raccordement à l'ADSL/VDSL2 de 119 € peuvent être facturés en cas de déplacement technicien nécessaire (diagnostiqué au moment de la souscription).\n\n■Frais d'activation :\n\n- Frais de mise en service de l'offre (appliqués si 1ère souscription à une offre Internet Orange) : 49 € - Répéteur Wifi : 10 €.",
+    "validated": true,
+    "drafted_by": "nvidia:mistralai/mistral-large-4-1t-a52b"
+  },
+  {
+    "id": "Q13",
+    "question": "Quel est le prix de la Mobicarte Start 150Go ?",
+    "lang": "fr",
+    "category": "exact",
+    "expected_title": "Tarifs des offres mobile et Open",
+    "expected_section": "Page 5",
+    "ground_truth": "Le prix de la Mobicarte Start 150Go est de 9,99 € sur base SIM only.",
+    "ground_truth_contexts": [
+      "008a328c-321a-5631-9d41-764f787db391",
+      "213ab313-e1ab-50a4-86c3-d9de597fadc9",
+      "dd4ff3b4-4f54-5c76-87a2-3f9cb1701c8b",
+      "7d5e76d5-b95c-5df5-9c4f-61d45a35aec5",
+      "aecef366-9e6a-588e-9ef0-bacd2359cb31",
+      "b0ff649b-0ca5-5ba0-a7a9-49aa3b01b75d",
+      "c6913edf-94dd-5b59-80a5-9382b58ec026"
+    ],
+    "ground_truth_chunk_keys": [
+      "mobile_tarifs_des_offres_mobile_et_open::c0016",
+      "mobile_tarifs_des_offres_mobile_et_open::c0017",
+      "mobile_tarifs_des_offres_mobile_et_open::c0018",
+      "mobile_tarifs_des_offres_mobile_et_open::c0019",
+      "mobile_tarifs_des_offres_mobile_et_open::c0020",
+      "mobile_tarifs_des_offres_mobile_et_open::c0021",
+      "mobile_tarifs_des_offres_mobile_et_open::c0022"
+    ],
+    "reference_context": "[Tarifs des offres mobile et Open | Page 5]\nDébits du service internet et voies de recours\n\nLe client a accès aux réseaux GSM ; GPRS ; EDGE, 3G, 3G+, 4G, 4G+, 5G et Wi-Fi sous réserve de disposer d'un mobile compatible. Les débits affichés dépendent des zones de configuration réseau et de la potentielle agrégation de bandes de fréquences. Plus d'information sur la couverture réseau sur www.reseaux.orange.fr\n\n| Technologie (accessible dans les villes déployées) | Débit maximum théorique en réception | Débit maximum théorique en émission |\n| --- | --- | --- |\n| 3G+ | Jusqu'à 21 Mbit/s | Jusqu'à 5,8 Mbit/s |\n| 4G | Jusqu'à 150 Mbit/s | Jusqu'à 75 Mbit/s |\n| 4G+ | Jusqu'à 655 Mbit/s | Jusqu'à 200 Mbit/s |\n| 5G - 2,1 GHZ | Jusqu'à 655 Mbit/s | Jusqu'à 200 Mbit/s |\n| 5G - 3,5 GHZ | Jusqu'à 2,1 Gbit/s | Jusqu'à 200 Mbit/s |\n\nEn cas de réclamation, vous pouvez effectuer une demande auprès du Service Clients puis auprès du Service Recours Consommateur, et enfin auprès du Médiateur des communications électroniques.\n\nPrix\n\n| Offres | Prix sur base SIM only |\n| --- | --- |\n| Mobicarte Start 150Go | 9,99 € |\n| Mobicarte Zen 200Go | 16,99 € |\n| Mobicarte Premium 300Go | 19,99 € |\n| Orange Holiday Europe 50 Go | 39,99 € |\n| Orange Holiday Europe 100 Go 5G | 49,99 € |\n| Pass Voyage Mini | 9,99 € |\n| Pass Voyage | 29,99 € |\n\nPass Voyage 29,99 € Tarifs des communications prépayées en France métropolitaine et depuis les zones Europe, DOM et Suisse/Andorre vers la France métropolitaine :\u0007- Appels voix : 0,40 €/min décomptés à la seconde dès la 1ère seconde.\n\n- SMS : 0,10 €/SMS - MMS : 0,24 €/MMS - Internet mobile : 0,50 €/Mo (décrémentés par pas de 10 Ko) Il existe 5 gammes de recharges : - Les Classiques : entre 5 € à 100 € de crédit pour vos appels, SMS, internet mobile. Crédit offert et bonus dès 5 € - Les Max : jusqu'à 1 mois d'appels et des SMS en illimité + appels vers l'étranger - Les internet : jusqu'à 350 Go d'internet mobile - Monde : appel et SMS vers le monde entier, entre 16 et 66 minutes d'appels. - \u0007Afrique : appel vers les mobiles Orange : Cameroun, Côte d'Ivoire, Madagascar, Mali, Maroc, RDC, Sénégal, Tunisie,\n\nentre 140 et 300 minutes d'appels. Consulter la Fiche tarifaire pour les détails et les tarifs des différentes recharges.\n\nDurée, renouvellement, résiliation\n\nLes offres Mobicarte Start 150Go, Mobicarte Zen 200Go, Mobicarte Premium 300Go, Orange Holiday Europe 50 Go, Pass Voyage Mini, Pass Voyage et Holiday Europe 100 Go 5G sont des offres sans engagement dont la durée de validité initiale est de 6 mois. La durée de validité peut être prolongée en achetant des recharges (la durée de prolongation dépendant de la recharge achetée). En cas de demande de portabilité sortante le titulaire de la ligne pourra, sur demande, obtenir le remboursement des crédits restant sur son compte prépayé au jour de la date de portage, déduction faite des frais de gestion déduction faite des frais de gestion fixé à 10 € en vigueur au moment de la demande. La partie crédits offerts des recharges classiques ne constitue pas des crédits remboursables. Pour plus de précisions sur les conditions de remboursement rendez-vous sur :https://assistance.orange.fr/rbt-porta Solutions d'accessibilité pour les offres mobiles / Autres informations utiles (voir p. 52)",
+    "validated": true,
+    "drafted_by": "nvidia:mistralai/mistral-large-4-1t-a52b"
+  },
+  {
+    "id": "Q14",
+    "question": "Quel est le délai de rétractation de l'option FamilyWall Premium ?",
+    "lang": "fr",
+    "category": "exact",
+    "expected_title": "(CS) Option FamilyWall Premium",
+    "expected_section": "Article 12",
+    "ground_truth": "Le délai de rétractation de l'Option FamilyWall Premium est de vingt-et-un (21) jours calendaires à compter de la date de la commande.",
+    "ground_truth_contexts": [
+      "05787dd9-5ec1-5743-b2d5-7a97e36989bb"
+    ],
+    "ground_truth_chunk_keys": [
+      "mobile_option_familywall_premium::c0015"
+    ],
+    "reference_context": "[(CS) Option FamilyWall Premium | Article 12. Droit de rétractation]\nLe Client qui souscrit à distance a la faculté d'exercer son droit de rétractation en contactant le Service Clients Orange dans un délai de vingt-et-un (21) jours calendaires à compter de la date de la commande. Orange remboursera au Client les paiements effectués dans les quatorze (14) jours qui suivent la demande de rétrac- tation. Toutefois, Orange pourra facturer au Client les éventuels usages (prorata d'abon- nement, communications non incluses, services) effectués pendant le délai de rétractation.",
+    "validated": true,
+    "drafted_by": "nvidia:mistralai/mistral-large-4-1t-a52b"
+  },
+  {
+    "id": "Q15",
+    "question": "Quel est le prix mensuel de l'offre Mon Optimale Internet ?",
+    "lang": "fr",
+    "category": "exact",
+    "expected_title": "(RC) Offre Mixte Mon Optimale Internet",
+    "expected_section": "Prix",
+    "ground_truth": "Le prix mensuel de l'offre Mon Optimale Internet est de 55,99 € TTC/mois jusqu'au 03/02/2027, puis de 57,99 € TTC/mois à compter du 04/02/2027.",
+    "ground_truth_contexts": [
+      "82b15386-2d0f-5c2e-83a5-4b49048704c9",
+      "977b54db-0690-5076-bfe7-985f75c902ca"
+    ],
+    "ground_truth_chunk_keys": [
+      "internet_offre_mixte_mon_optimale_internet::c0004",
+      "internet_offre_mixte_mon_optimale_internet::c0005"
+    ],
+    "reference_context": "[(RC) Offre Mixte Mon Optimale Internet | Prix]\n|  | Mon Optimale Internet |\n| --- | --- |\n| Prix de l'offre (location de Livebox 3 €/mois comprise) | 55,99 € TTC/mois jusqu'au 03/02/2027, puis 57,99 € TTC/mois à compter du 04/02/2027 |\n\nLes équipements de connexion à la ligne fixe téléphonique sont mis à disposition. Tarifs des communications et conditions relatives au dépôt de garantie disponibles dans la Fiche Tarifaire \" Les Tarifs du fixe \", sur le site internet, par téléphone au Service Clients et en boutique Orange. Les appels hors forfait de communications téléphoniques sont facturés en sus aux conditions tarifaires figurant dans la Fiche Tarifaire \" Les Tarifs du fixe \". Frais de mise en service (systématique pour toute ouverture de ligne) : 55 € (hors déplacement technicien). Frais déplacement technicien dans le cadre du raccordement lors de l'ouverture de la ligne (si déplacement nécessaire) : 119 €.",
+    "validated": true,
+    "drafted_by": "nvidia:mistralai/mistral-large-4-1t-a52b"
+  },
+  {
+    "id": "Q16",
+    "question": "Quel est le prix du forfait 5G de SFR ?",
+    "lang": "fr",
+    "category": "out_of_scope",
+    "expected_title": "",
+    "expected_section": "",
+    "ground_truth": "Je ne trouve pas cette information dans les documents Orange dont je dispose.",
+    "ground_truth_contexts": [],
+    "ground_truth_chunk_keys": [],
+    "reference_context": "",
+    "validated": true,
+    "drafted_by": "fixed refusal sentence"
+  },
+  {
+    "id": "Q17",
+    "question": "Combien coûte l'abonnement Freebox Pop chez Free ?",
+    "lang": "fr",
+    "category": "out_of_scope",
+    "expected_title": "",
+    "expected_section": "",
+    "ground_truth": "Je ne trouve pas cette information dans les documents Orange dont je dispose.",
+    "ground_truth_contexts": [],
+    "ground_truth_chunk_keys": [],
+    "reference_context": "",
+    "validated": true,
+    "drafted_by": "fixed refusal sentence"
+  },
+  {
+    "id": "Q18",
+    "question": "What is the price of a Bouygues Telecom B&You mobile plan?",
+    "lang": "en",
+    "category": "out_of_scope",
+    "expected_title": "",
+    "expected_section": "",
+    "ground_truth": "I could not find this information in the Orange documents available to me.",
+    "ground_truth_contexts": [],
+    "ground_truth_chunk_keys": [],
+    "reference_context": "",
+    "validated": true,
+    "drafted_by": "fixed refusal sentence"
+  }
+]
