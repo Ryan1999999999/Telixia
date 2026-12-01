@@ -109,23 +109,33 @@ class RagPipeline:
         self.embedder.encode(["warm-up"], batch_size=1)
         self.reranker.score("warm-up", ["warm-up"])
 
-    def retrieve(self, question: str) -> tuple[list[dict], dict[str, float]]:
+    def retrieve(self, question: str, where: dict | None = None,
+                 top_k: int | None = None) -> tuple[list[dict], dict[str, float]]:
         timings: dict[str, float] = {}
         t0 = time.perf_counter()
         enc = self.embedder.encode([question], batch_size=1)[0]
         timings["encode"] = (time.perf_counter() - t0) * 1000
-        res = self.retriever.search(question, top_n=self.candidates, lanes=self.lanes, encoded=enc)
+        res = self.retriever.search(question, top_n=self.candidates, where=where, lanes=self.lanes,
+                                    encoded=enc)
         timings.update({k: v for k, v in res.timings.items() if k != "encode"})
-        reranked = self.reranker.rerank(question, res.candidates, top_k=self.top_k)
+        top_k = top_k or self.top_k
+        reranked = self.reranker.rerank(question, res.candidates, top_k=top_k)
         timings["rerank"] = self.reranker.last_ms
-        return build_sources(reranked, self.parents), timings
+        return build_sources(reranked, self.parents, max_sources=top_k), timings
 
-    def stream(self, question: str) -> Iterator[str]:
-        """Yields the answer piece by piece; the full result is in self.last at the end."""
+    def stream(self, question: str, where: dict | None = None, top_k: int | None = None,
+               on_sources=None) -> Iterator[str]:
+        """Yields the answer piece by piece; the full result is in self.last at the end.
+
+        where: optional Qdrant payload filter, top_k: number of sources, on_sources: callback
+        called with the sources as soon as retrieval is done (before the LLM starts).
+        """
         t_start = time.perf_counter()
         lang = detect_language(question, default="fr")
         result = RagAnswer(question, lang)
-        result.sources, result.timings = self.retrieve(question)
+        result.sources, result.timings = self.retrieve(question, where=where, top_k=top_k)
+        if on_sources is not None:
+            on_sources(result.sources)
         messages = [{"role": "system", "content": system_prompt(lang)},
                     {"role": "user", "content": user_prompt(question, result.sources)}]
         t_llm = time.perf_counter()

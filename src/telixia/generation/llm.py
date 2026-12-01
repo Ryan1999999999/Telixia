@@ -127,6 +127,9 @@ class LLMClient:
                 kwargs.pop("reasoning_effort")
                 self.reasoning_effort = ""
             except Exception as e:
+                if "stream_options" in kwargs and "stream_options" in str(e):
+                    kwargs.pop("stream_options")        # provider does not support usage in streams
+                    continue
                 if "402" in str(e) or getattr(e, "status_code", None) == 402:
                     raise RuntimeError(f"{self.provider}: HTTP 402, no API plan or budget on this account. "
                                        "Activate API access in the provider console, or change LLM_PROVIDER "
@@ -165,7 +168,8 @@ class LLMClient:
                     if piece:
                         yield piece
         else:
-            chunks = self._open_stream(self._client.chat.completions.create, stream=True, **common)
+            chunks = self._open_stream(self._client.chat.completions.create, stream=True,
+                                       stream_options={"include_usage": True}, **common)
             for chunk in chunks:
                 if getattr(chunk, "usage", None):
                     self.last_usage = chunk.usage
