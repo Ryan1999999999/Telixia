@@ -19,8 +19,8 @@ PAGE_NUMBER = re.compile(r"^\s*(page\s*)?\d{1,3}\s*(/\s*\d{1,3})?\s*$", re.I)
 
 @dataclass
 class Block:
-    page: int          # 1-based page number
-    kind: str          # "text" | "table"
+    page: int  # 1-based page number
+    kind: str  # "text" | "table"
     text: str
 
 
@@ -60,6 +60,7 @@ def _cell_text(page, bbox) -> str:
     if bbox is None:
         return ""
     import pymupdf
+
     text = page.get_text("text", clip=pymupdf.Rect(bbox))
     return " ".join(normalize(text).split()).replace("|", "/")
 
@@ -71,7 +72,7 @@ def _table_rows(page, table) -> list[list[str]]:
             return rows
     except Exception:
         pass
-    return table.extract()                           # fallback: PyMuPDF's own cell text
+    return table.extract()  # fallback: PyMuPDF's own cell text
 
 
 def _inside(bbox, area, tol: float = 2.0) -> bool:
@@ -96,19 +97,19 @@ def extract_blocks(pdf_path) -> tuple[list[Block], int]:
                     rows = _table_rows(page, t)
                     n_cols = max((len(r) for r in rows), default=0)
                     if len(rows) < 2 or n_cols < 2:
-                        continue                      # a framed paragraph, not a real table
+                        continue  # a framed paragraph, not a real table
                     md = table_to_markdown(rows)
                     if md:
                         table_areas.append(tuple(t.bbox))
                         items.append((t.bbox[1], t.bbox[0], Block(page.number + 1, "table", md)))
             except Exception:
-                pass                                  # table detection failure: text only
+                pass  # table detection failure: text only
 
             for x0, y0, x1, y1, text, _no, btype in page.get_text("blocks"):
-                if btype != 0:                        # 1 = image block
+                if btype != 0:  # 1 = image block
                     continue
                 if any(_inside((x0, y0, x1, y1), a) for a in table_areas):
-                    continue                          # already inside a markdown table
+                    continue  # already inside a markdown table
                 lines = [normalize(line) for line in text.splitlines()]
                 lines = [ln for ln in lines if ln and not PAGE_NUMBER.match(ln)]
                 if lines:

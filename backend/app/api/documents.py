@@ -22,9 +22,12 @@ _QUERY = text("""
 """)
 
 
-@router.get("/api/v1/documents/{doc_id}", response_model=DocumentInfo,
-            responses={404: {"model": ErrorResponse, "description": "Unknown document"}},
-            summary="Provenance of a source document")
+@router.get(
+    "/api/v1/documents/{doc_id}",
+    response_model=DocumentInfo,
+    responses={404: {"model": ErrorResponse, "description": "Unknown document"}},
+    summary="Provenance of a source document",
+)
 async def get_document(doc_id: str, db: AsyncSession = Depends(get_db_session)) -> DocumentInfo:
     row = (await db.execute(_QUERY, {"doc_id": doc_id})).mappings().first()
     if row is None:

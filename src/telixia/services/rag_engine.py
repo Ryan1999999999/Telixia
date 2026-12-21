@@ -47,11 +47,12 @@ import re
 import threading
 import time
 import unicodedata
+from collections.abc import AsyncGenerator
 from pathlib import Path
-from typing import AsyncGenerator
 
 try:
     from dotenv import load_dotenv
+
     load_dotenv()
 except ImportError:
     pass
@@ -110,19 +111,26 @@ def could_be_refusal(text: str) -> bool:
     return False
 
 
-_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")      # PDF leftovers such as \u0007 (bullets)
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")  # PDF leftovers such as \u0007 (bullets)
 
 
 def _public_source(s: dict, cited: list[int]) -> dict:
     """Source as sent to clients: metadata, a short snippet and the full section text (for the drawer)."""
     text = " ".join(_CONTROL.sub(" ", s.get("text") or "").split())
-    return {"n": s.get("n"), "cited": s.get("n") in cited, "doc_id": s.get("doc_id"),
-            "parent_id": s.get("parent_id"),
-            "title": s.get("title"), "section": s.get("section"), "page": s.get("page"),
-            "source_url": s.get("source_url"), "rerank_score": s.get("rerank_score"),
-            "chunk_ids": [str(c) for c in s.get("chunk_ids", [])],
-            "snippet": text[:SNIPPET_CHARS] or None,
-            "text": text or None}
+    return {
+        "n": s.get("n"),
+        "cited": s.get("n") in cited,
+        "doc_id": s.get("doc_id"),
+        "parent_id": s.get("parent_id"),
+        "title": s.get("title"),
+        "section": s.get("section"),
+        "page": s.get("page"),
+        "source_url": s.get("source_url"),
+        "rerank_score": s.get("rerank_score"),
+        "chunk_ids": [str(c) for c in s.get("chunk_ids", [])],
+        "snippet": text[:SNIPPET_CHARS] or None,
+        "text": text or None,
+    }
 
 
 def _usage_dict(usage) -> dict | None:
@@ -135,7 +143,7 @@ def _usage_dict(usage) -> dict | None:
 class RagEngine:
     """Holds the loaded pipeline. Use RagEngine.get(): one shared instance per process."""
 
-    _instance: "RagEngine | None" = None
+    _instance: RagEngine | None = None
     _init_lock = threading.Lock()
 
     def __init__(self, cache: bool | None = None):
@@ -150,8 +158,8 @@ class RagEngine:
         self.default_reasoning = getattr(self.pipeline.llm, "reasoning_effort", "")
 
     @classmethod
-    def get(cls) -> "RagEngine":
-        with cls._init_lock:                      # two first requests must not load the models twice
+    def get(cls) -> RagEngine:
+        with cls._init_lock:  # two first requests must not load the models twice
             if cls._instance is None:
                 cls._instance = cls()
             return cls._instance
@@ -165,8 +173,10 @@ class RagEngine:
     def config_id(self) -> str:
         p = self.pipeline
         routing = f"route:{FAST}/{DEEP}" if ROUTING else f"fixed:{self.default_reasoning or '-'}"
-        return (f"{p.llm.provider}:{p.llm.model}|{getattr(p.reranker, 'model_name', '?')}|"
-                f"{'+'.join(p.lanes)}|{p.candidates}|{routing}")
+        return (
+            f"{p.llm.provider}:{p.llm.model}|{getattr(p.reranker, 'model_name', '?')}|"
+            f"{'+'.join(p.lanes)}|{p.candidates}|{routing}"
+        )
 
     def _key(self, question: str, top_k: int, where: dict | None) -> str:
         flt = json.dumps(where or {}, sort_keys=True)
@@ -197,7 +207,7 @@ class RagEngine:
             yield {**hit, "type": "done", "cached": True}
             return
 
-        await self._lock.acquire()                # released by the worker when it really ends
+        await self._lock.acquire()  # released by the worker when it really ends
         loop = asyncio.get_running_loop()
         queue: asyncio.Queue = asyncio.Queue()
         stop = threading.Event()
@@ -215,13 +225,13 @@ class RagEngine:
             attempt = 0
             try:
                 while True:
-                    llm.reasoning_effort = level     # read by the LLM client at each call
+                    llm.reasoning_effort = level  # read by the LLM client at each call
                     # Hold the FAST answer back while it may still be the refusal sentence.
                     hold = ROUTING and level == FAST and attempt == 0
                     held: list[str] = []
                     best = {"score": None}
 
-                    def on_sources(srcs, first=(attempt == 0)):
+                    def on_sources(srcs, first=(attempt == 0), best=best):
                         scores = [s.get("rerank_score") for s in srcs if s.get("rerank_score") is not None]
                         best["score"] = max(scores) if scores else None
                         if first:
@@ -229,7 +239,7 @@ class RagEngine:
 
                     gen = self.pipeline.stream(question, where=where, top_k=top_k, on_sources=on_sources)
                     for piece in gen:
-                        if stop.is_set():             # client gone: stop reading the LLM stream
+                        if stop.is_set():  # client gone: stop reading the LLM stream
                             gen.close()
                             put(("cancelled", None))
                             return
@@ -238,12 +248,14 @@ class RagEngine:
                             continue
                         held.append(piece)
                         if not could_be_refusal("".join(held)):
-                            hold = False              # a real answer: release what was held
+                            hold = False  # a real answer: release what was held
                             put(("token", "".join(held)))
                             held = []
 
                     result = self.pipeline.last
-                    if hold:                          # the whole FAST answer looked like a refusal
+                    if result is None:  # pragma: no cover  (the pipeline always sets it)
+                        raise RuntimeError("the pipeline produced no answer")
+                    if hold:  # the whole FAST answer looked like a refusal
                         relevant = best["score"] is not None and best["score"] >= ESCALATE_MIN_SCORE
                         if result.check.get("status") == "refusal" and relevant:
                             level, reason, attempt = DEEP, "escalated", attempt + 1
@@ -253,7 +265,7 @@ class RagEngine:
                             put(("token", "".join(held)))
                     put(("done", (result, level, reason)))
                     return
-            except Exception as e:                    # quota, network, Qdrant down...
+            except Exception as e:  # quota, network, Qdrant down...
                 put(("error", e))
             finally:
                 llm.reasoning_effort = self.default_reasoning
@@ -263,7 +275,7 @@ class RagEngine:
             yield {"type": "status", "message": "Recherche dans les documents Orange..."}
             threading.Thread(target=worker, daemon=True, name="telixia-rag").start()
         except BaseException:
-            self._lock.release()                  # the worker never started
+            self._lock.release()  # the worker never started
             raise
 
         try:
@@ -284,7 +296,7 @@ class RagEngine:
                     result, level, reason = value
                     break
         finally:
-            stop.set()                            # no-op if finished; stops the worker if cancelled
+            stop.set()  # no-op if finished; stops the worker if cancelled
 
         cited = result.check.get("cited", [])
         done = {
@@ -309,7 +321,7 @@ class RagEngine:
 
 async def query_rag(query: str, top_k: int = 5, where: dict | None = None) -> AsyncGenerator[dict, None]:
     """Streams the answer to `query` as events (see the module docstring)."""
-    engine = await asyncio.to_thread(RagEngine.get)     # first call: ~20 s model loading, off the loop
+    engine = await asyncio.to_thread(RagEngine.get)  # first call: ~20 s model loading, off the loop
     async for event in engine.stream(query, top_k=top_k, where=where):
         yield event
 
@@ -330,10 +342,16 @@ async def _cli(question: str) -> None:
                 print(f" {'*' if s['cited'] else ' '}[{s['n']}] {s['title']} | {s['section']} (page {s['page']})")
             t = event["timings"]
             r = event.get("reasoning") or {}
-            print(f"\nCHECK    : {event['check'].get('status')} | cached: {event['cached']}"
-                  f" | reasoning: {r.get('level')} ({r.get('reason')})"
-                  + ("" if event["cached"] else f" | first token {t.get('ttft', 0):.0f} ms | total {t.get('total', 0):.0f} ms")
-                  + f" | wall clock {time.perf_counter() - t0:.1f} s (model loading included)")
+            print(
+                f"\nCHECK    : {event['check'].get('status')} | cached: {event['cached']}"
+                f" | reasoning: {r.get('level')} ({r.get('reason')})"
+                + (
+                    ""
+                    if event["cached"]
+                    else f" | first token {t.get('ttft', 0):.0f} ms | total {t.get('total', 0):.0f} ms"
+                )
+                + f" | wall clock {time.perf_counter() - t0:.1f} s (model loading included)"
+            )
 
 
 if __name__ == "__main__":

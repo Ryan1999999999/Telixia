@@ -1,14 +1,14 @@
 """Asynchronous PostgreSQL access: SQLAlchemy 2.0 + asyncpg (non-blocking for the event loop).
 
-    engine            one connection pool for the whole process (created at import, opened lazily)
-    AsyncSessionLocal session factory
-    get_db_session    FastAPI dependency (Depends): one session per request, always closed
-    init_db           creates the 'chat' schema and the tables if they do not exist (lifespan)
+engine            one connection pool for the whole process (created at import, opened lazily)
+AsyncSessionLocal session factory
+get_db_session    FastAPI dependency (Depends): one session per request, always closed
+init_db           creates the 'chat' schema and the tables if they do not exist (lifespan)
 """
 
 from __future__ import annotations
 
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
@@ -26,11 +26,10 @@ engine: AsyncEngine = create_async_engine(
     echo=False,
     pool_size=10,
     max_overflow=20,
-    pool_pre_ping=True,          # drops dead connections (e.g. after a Postgres restart)
+    pool_pre_ping=True,  # drops dead connections (e.g. after a Postgres restart)
 )
 
-AsyncSessionLocal = async_sessionmaker(bind=engine, class_=AsyncSession,
-                                       expire_on_commit=False, autoflush=False)
+AsyncSessionLocal = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False, autoflush=False)
 
 
 async def get_db_session() -> AsyncGenerator[AsyncSession, None]:

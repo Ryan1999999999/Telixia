@@ -5,10 +5,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-import pg8000.dbapi as pg  # noqa: E402  (pure-Python driver, no DLL)
-from qdrant_client import QdrantClient  # noqa: E402
+import pg8000.dbapi as pg
+from qdrant_client import QdrantClient
 
-from telixia.core.config import get_settings  # noqa: E402
+from telixia.core.config import get_settings
 
 EXPECTED = {"analytics", "catalog", "market", "docs", "audit"}
 

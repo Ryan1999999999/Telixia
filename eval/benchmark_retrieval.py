@@ -60,7 +60,7 @@ def norm(text: str) -> str:
 
 
 def load_gold(path: Path) -> list[dict]:
-    with path.open(encoding="utf-8-sig", newline="") as f:          # utf-8-sig: tolerates a BOM
+    with path.open(encoding="utf-8-sig", newline="") as f:  # utf-8-sig: tolerates a BOM
         rows = [r for r in csv.DictReader(f, delimiter=";") if (r.get("question") or "").strip()]
     for r in rows:
         r["question"] = r["question"].strip()
@@ -76,7 +76,7 @@ def section_matches(actual: str, expected: str) -> bool:
         return True
     if not a.startswith(e):
         return False
-    rest = a[len(e):]
+    rest = a[len(e) :]
     return not (e[-1].isdigit() and rest[:1].isdigit())
 
 
@@ -106,9 +106,19 @@ def metrics(ranks: list[int | None], doc_ranks: list[int | None]) -> dict:
 def build_variant(size: int, overlap: int) -> Path:
     out = ROOT / "data" / "processed" / f"bench_{size}"
     print(f"\n=== Variant {size} tokens: chunking -> {out.relative_to(ROOT)}")
-    subprocess.run([sys.executable, str(ROOT / "scripts" / "build_chunks.py"),
-                    "--child-tokens", str(size), "--overlap", str(overlap), "--out", str(out)],
-                   check=True)
+    subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts" / "build_chunks.py"),
+            "--child-tokens",
+            str(size),
+            "--overlap",
+            str(overlap),
+            "--out",
+            str(out),
+        ],
+        check=True,
+    )
     return out
 
 
@@ -124,10 +134,14 @@ def index_variant(client, embedder_factory, cache, size: int, folder: Path) -> d
     if missing:
         embedder = embedder_factory()
         for i in range(0, len(missing), UPSERT_BATCH):
-            batch = missing[i:i + UPSERT_BATCH]
+            batch = missing[i : i + UPSERT_BATCH]
             enc = embedder.encode([c["embed_text"] for c in batch], batch_size=EMBED_BATCH)
-            cache.put_many([(c["embed_text"], e.dense, e.sparse_indices, e.sparse_values)
-                            for c, e in zip(batch, enc)])
+            cache.put_many(
+                [
+                    (c["embed_text"], e.dense, e.sparse_indices, e.sparse_values)
+                    for c, e in zip(batch, enc, strict=False)
+                ]
+            )
             done = min(i + UPSERT_BATCH, len(missing))
             print(f"  encoded {done}/{len(missing)} ({(time.time() - t0) / done:.2f} s/chunk)")
     encode_s = time.time() - t0
@@ -137,25 +151,35 @@ def index_variant(client, embedder_factory, cache, size: int, folder: Path) -> d
         client.delete_collection(name)
     client.create_collection(
         name,
-        vectors_config={"dense": models.VectorParams(
-            size=1024, distance=models.Distance.COSINE,
-            hnsw_config=models.HnswConfigDiff(m=16, ef_construct=100))},
+        vectors_config={
+            "dense": models.VectorParams(
+                size=1024, distance=models.Distance.COSINE, hnsw_config=models.HnswConfigDiff(m=16, ef_construct=100)
+            )
+        },
         sparse_vectors_config={"sparse": models.SparseVectorParams()},
     )
     for i in range(0, len(chunks), UPSERT_BATCH):
-        batch = chunks[i:i + UPSERT_BATCH]
+        batch = chunks[i : i + UPSERT_BATCH]
         points = []
         for c in batch:
             dense, idx, val = cache.get(c["embed_text"])
-            points.append(models.PointStruct(
-                id=c["id"],
-                vector={"dense": dense, "sparse": models.SparseVector(indices=idx, values=val)},
-                payload={k: v for k, v in c.items() if k not in ("embed_text", "id")}))
+            points.append(
+                models.PointStruct(
+                    id=c["id"],
+                    vector={"dense": dense, "sparse": models.SparseVector(indices=idx, values=val)},
+                    payload={k: v for k, v in c.items() if k not in ("embed_text", "id")},
+                )
+            )
         client.upsert(name, points=points, wait=True)
     tokens = [c["n_tokens"] for c in chunks]
-    return {"collection": name, "chunks": len(chunks), "encoded": len(missing),
-            "encode_s": round(encode_s), "avg_tokens": round(sum(tokens) / len(tokens)),
-            "max_tokens": max(tokens)}
+    return {
+        "collection": name,
+        "chunks": len(chunks),
+        "encoded": len(missing),
+        "encode_s": round(encode_s),
+        "avg_tokens": round(sum(tokens) / len(tokens)),
+        "max_tokens": max(tokens),
+    }
 
 
 def search(client, name: str, enc, mode: str) -> tuple[list[dict], float]:
@@ -168,10 +192,14 @@ def search(client, name: str, enc, mode: str) -> tuple[list[dict], float]:
     else:
         res = client.query_points(
             name,
-            prefetch=[models.Prefetch(query=enc.dense, using="dense", limit=50),
-                      models.Prefetch(query=sparse, using="sparse", limit=50)],
+            prefetch=[
+                models.Prefetch(query=enc.dense, using="dense", limit=50),
+                models.Prefetch(query=sparse, using="sparse", limit=50),
+            ],
             query=models.FusionQuery(fusion=models.Fusion.RRF),
-            limit=TOP_K, with_payload=True)
+            limit=TOP_K,
+            with_payload=True,
+        )
     return [p.payload or {} for p in res.points], (time.perf_counter() - t0) * 1000
 
 
@@ -192,9 +220,11 @@ def write_report(results: dict, gold: list[dict], meta: dict) -> None:
     for size, r in results.items():
         for mode in ("dense", "hybrid"):
             m = r["metrics"][mode]
-            lines.append(f"| {size} | {mode} | {m['recall@5']:.0%} | {m['mrr@10']:.2f} | "
-                         f"{m['dochit@5']:.0%} | {r['index']['chunks']} | {r['index']['avg_tokens']} | "
-                         f"{r['latency_ms'][mode]:.0f} |")
+            lines.append(
+                f"| {size} | {mode} | {m['recall@5']:.0%} | {m['mrr@10']:.2f} | "
+                f"{m['dochit@5']:.0%} | {r['index']['chunks']} | {r['index']['avg_tokens']} | "
+                f"{r['latency_ms'][mode]:.0f} |"
+            )
     lines += ["", "## Rank of the first correct result per question (- = not in the top 10)", ""]
     header = "| # | Question | " + " | ".join(f"{s} {m}" for s in results for m in ("dense", "hybrid")) + " |"
     lines += [header, "|" + "---|" * (2 + 2 * len(results))]
@@ -207,7 +237,7 @@ def write_report(results: dict, gold: list[dict], meta: dict) -> None:
         q = g["question"] if len(g["question"]) <= 70 else g["question"][:67] + "..."
         lines.append(f"| {i + 1} | {q} | " + " | ".join(cells) + " |")
     reading = "_To complete: which size and which mode win, and why._"
-    if REPORT_MD.exists():                     # keep a Reading section written by hand
+    if REPORT_MD.exists():  # keep a Reading section written by hand
         previous = REPORT_MD.read_text(encoding="utf-8")
         if "## Reading" in previous and "_To complete" not in previous:
             reading = previous.split("## Reading", 1)[1].strip()
@@ -215,8 +245,9 @@ def write_report(results: dict, gold: list[dict], meta: dict) -> None:
     REPORT_MD.parent.mkdir(parents=True, exist_ok=True)
     REPORT_MD.write_text("\n".join(lines), encoding="utf-8")
     REPORT_JSON.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_JSON.write_text(json.dumps({"meta": meta, "results": results}, indent=2, ensure_ascii=False),
-                           encoding="utf-8")
+    REPORT_JSON.write_text(
+        json.dumps({"meta": meta, "results": results}, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
 
 
 # ----------------------------------------------------------------------------- main
@@ -228,15 +259,15 @@ def main() -> None:
     args = ap.parse_args()
 
     from qdrant_client import QdrantClient
+
     from telixia.core.config import get_settings
-    from telixia.core.embeddings import Embedder
     from telixia.core.embedding_cache import EmbeddingCache, seed_from_qdrant
+    from telixia.core.embeddings import Embedder
 
     gold = load_gold(GOLD)
     print(f"Gold set: {len(gold)} questions")
     settings = get_settings()
-    client = QdrantClient(url=settings.qdrant_url,
-                          api_key=settings.qdrant_api_key.get_secret_value(), timeout=120)
+    client = QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key.get_secret_value(), timeout=120)
 
     embedder_box: dict = {}
 
@@ -258,25 +289,31 @@ def main() -> None:
     for size in args.sizes:
         if args.skip_index:
             stats_file = ROOT / "data" / "processed" / f"bench_{size}" / "chunks.jsonl"
-            toks = ([json.loads(x)["n_tokens"] for x in stats_file.open(encoding="utf-8") if x.strip()]
-                    if stats_file.exists() else [0])
-            index_info = {"collection": f"telixia_bench_{size}",
-                          "chunks": client.count(f"telixia_bench_{size}").count,
-                          "encoded": 0, "encode_s": 0, "avg_tokens": round(sum(toks) / len(toks)),
-                          "max_tokens": max(toks)}
+            toks = (
+                [json.loads(x)["n_tokens"] for x in stats_file.open(encoding="utf-8") if x.strip()]
+                if stats_file.exists()
+                else [0]
+            )
+            index_info = {
+                "collection": f"telixia_bench_{size}",
+                "chunks": client.count(f"telixia_bench_{size}").count,
+                "encoded": 0,
+                "encode_s": 0,
+                "avg_tokens": round(sum(toks) / len(toks)),
+                "max_tokens": max(toks),
+            }
         else:
             folder = build_variant(size, args.overlap)
             index_info = index_variant(client, get_embedder, cache, size, folder)
-        results[size] = {"index": index_info, "ranks": {}, "doc_ranks": {}, "metrics": {},
-                         "latency_ms": {}}
+        results[size] = {"index": index_info, "ranks": {}, "doc_ranks": {}, "metrics": {}, "latency_ms": {}}
 
     print("\nEncoding the questions...")
     q_enc = get_embedder().encode([g["question"] for g in gold], batch_size=8)
 
-    for size, r in results.items():
+    for _size, r in results.items():
         for mode in ("dense", "hybrid"):
             ranks, doc_ranks, lat = [], [], []
-            for g, enc in zip(gold, q_enc):
+            for g, enc in zip(gold, q_enc, strict=False):
                 payloads, ms = search(client, r["index"]["collection"], enc, mode)
                 ranks.append(first_rank(payloads, g))
                 doc_ranks.append(first_rank(payloads, g, doc_only=True))
@@ -289,11 +326,18 @@ def main() -> None:
     for size, r in results.items():
         for mode in ("dense", "hybrid"):
             m = r["metrics"][mode]
-            print(f"{size:>6} {mode:<7} {m['recall@5']:>9.0%} {m['mrr@10']:>7.2f} "
-                  f"{m['dochit@5']:>9.0%} {r['index']['chunks']:>7}")
+            print(
+                f"{size:>6} {mode:<7} {m['recall@5']:>9.0%} {m['mrr@10']:>7.2f} "
+                f"{m['dochit@5']:>9.0%} {r['index']['chunks']:>7}"
+            )
 
-    meta = {"date": datetime.now().strftime("%Y-%m-%d %H:%M"), "overlap": args.overlap,
-            "parent_tokens": 1024, "sizes": args.sizes, "top_k": TOP_K}
+    meta = {
+        "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "overlap": args.overlap,
+        "parent_tokens": 1024,
+        "sizes": args.sizes,
+        "top_k": TOP_K,
+    }
     write_report(results, gold, meta)
     print(f"\nReport: {REPORT_MD.relative_to(ROOT)} | raw: {REPORT_JSON.relative_to(ROOT)}")
 

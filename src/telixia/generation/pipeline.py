@@ -17,9 +17,9 @@ from __future__ import annotations
 import json
 import os
 import time
+from collections.abc import Generator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterator
 
 from ..ingestion.quality import detect_language
 from .llm import LLMClient
@@ -63,11 +63,17 @@ def build_sources(reranked: list, parents: dict[str, dict], max_sources: int = 5
                 continue
             parent = parents.get(key)
             groups[key] = {
-                "n": len(groups) + 1, "parent_id": key, "doc_id": pl.get("doc_id"),
-                "title": pl.get("title"), "section": pl.get("section"),
-                "page": pl.get("page"), "source_url": pl.get("source_url"),
-                "rerank_score": round(float(r.score), 4), "chunk_ids": [],
-                "text": parent["text"] if parent else "", "_children": [],
+                "n": len(groups) + 1,
+                "parent_id": key,
+                "doc_id": pl.get("doc_id"),
+                "title": pl.get("title"),
+                "section": pl.get("section"),
+                "page": pl.get("page"),
+                "source_url": pl.get("source_url"),
+                "rerank_score": round(float(r.score), 4),
+                "chunk_ids": [],
+                "text": parent["text"] if parent else "",
+                "_children": [],
                 "from_parent": parent is not None,
             }
         g = groups[key]
@@ -83,8 +89,14 @@ def build_sources(reranked: list, parents: dict[str, dict], max_sources: int = 5
 
 
 class RagPipeline:
-    def __init__(self, lanes: tuple[str, ...] | None = None, candidates: int | None = None,
-                 top_k: int = 5, reranker_model: str | None = None, llm: LLMClient | None = None):
+    def __init__(
+        self,
+        lanes: tuple[str, ...] | None = None,
+        candidates: int | None = None,
+        top_k: int = 5,
+        reranker_model: str | None = None,
+        llm: LLMClient | None = None,
+    ):
         from qdrant_client import QdrantClient
 
         from ..core.config import get_settings
@@ -97,8 +109,7 @@ class RagPipeline:
         self.lanes = lanes or tuple(os.getenv("RETRIEVAL_LANES", "dense").replace(" ", "").split(","))
         self.candidates = candidates or int(os.getenv("RERANK_CANDIDATES", "10"))
         self.top_k = top_k
-        client = QdrantClient(url=settings.qdrant_url,
-                              api_key=settings.qdrant_api_key.get_secret_value(), timeout=30)
+        client = QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key.get_secret_value(), timeout=30)
         self.embedder = Embedder(settings.embedding_model)
         self.retriever = HybridRetriever(client, self.embedder, BM25Index.from_jsonl(CHUNKS))
         self.reranker = CrossEncoderReranker(reranker_model or DEFAULT_MODEL)
@@ -109,22 +120,23 @@ class RagPipeline:
         self.embedder.encode(["warm-up"], batch_size=1)
         self.reranker.score("warm-up", ["warm-up"])
 
-    def retrieve(self, question: str, where: dict | None = None,
-                 top_k: int | None = None) -> tuple[list[dict], dict[str, float]]:
+    def retrieve(
+        self, question: str, where: dict | None = None, top_k: int | None = None
+    ) -> tuple[list[dict], dict[str, float]]:
         timings: dict[str, float] = {}
         t0 = time.perf_counter()
         enc = self.embedder.encode([question], batch_size=1)[0]
         timings["encode"] = (time.perf_counter() - t0) * 1000
-        res = self.retriever.search(question, top_n=self.candidates, where=where, lanes=self.lanes,
-                                    encoded=enc)
+        res = self.retriever.search(question, top_n=self.candidates, where=where, lanes=self.lanes, encoded=enc)
         timings.update({k: v for k, v in res.timings.items() if k != "encode"})
         top_k = top_k or self.top_k
         reranked = self.reranker.rerank(question, res.candidates, top_k=top_k)
         timings["rerank"] = self.reranker.last_ms
         return build_sources(reranked, self.parents, max_sources=top_k), timings
 
-    def stream(self, question: str, where: dict | None = None, top_k: int | None = None,
-               on_sources=None) -> Iterator[str]:
+    def stream(
+        self, question: str, where: dict | None = None, top_k: int | None = None, on_sources=None
+    ) -> Generator[str, None, None]:
         """Yields the answer piece by piece; the full result is in self.last at the end.
 
         where: optional Qdrant payload filter, top_k: number of sources, on_sources: callback
@@ -136,10 +148,12 @@ class RagPipeline:
         result.sources, result.timings = self.retrieve(question, where=where, top_k=top_k)
         if on_sources is not None:
             on_sources(result.sources)
-        messages = [{"role": "system", "content": system_prompt(lang)},
-                    {"role": "user", "content": user_prompt(question, result.sources)}]
+        messages = [
+            {"role": "system", "content": system_prompt(lang)},
+            {"role": "user", "content": user_prompt(question, result.sources)},
+        ]
         t_llm = time.perf_counter()
-        pieces = []
+        pieces: list[str] = []
         for piece in self.llm.stream(messages):
             if not pieces:
                 result.timings["ttft"] = (time.perf_counter() - t_llm) * 1000
@@ -157,4 +171,6 @@ class RagPipeline:
     def ask(self, question: str) -> RagAnswer:
         for _ in self.stream(question):
             pass
+        if self.last is None:  # pragma: no cover  (stream() always sets it)
+            raise RuntimeError("the pipeline produced no answer")
         return self.last

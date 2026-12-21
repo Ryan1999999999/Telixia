@@ -14,14 +14,14 @@ import asyncio
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))       # backend/ on the path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # backend/ on the path
 
-from pydantic import ValidationError  # noqa: E402
-from sqlalchemy import func, select  # noqa: E402
+from pydantic import ValidationError
+from sqlalchemy import func, select
 
-from app.core.database import AsyncSessionLocal, engine, init_db  # noqa: E402
-from app.models.chat import ChatMessage, ChatSession, CitedChunk, LlmCall  # noqa: E402
-from app.schemas.chat import QueryRequest  # noqa: E402
+from app.core.database import AsyncSessionLocal, engine, init_db
+from app.models.chat import ChatMessage, ChatSession, CitedChunk, LlmCall
+from app.schemas.chat import QueryRequest
 
 
 def check_dtos() -> None:
@@ -39,23 +39,33 @@ async def check_db() -> None:
     await init_db()
     print("DB          schemas chat + audit and tables created (or already there)")
     async with AsyncSessionLocal() as db:
-        async with db.begin():                                  # one transaction, committed at the end
+        async with db.begin():  # one transaction, committed at the end
             session = ChatSession(id="check-db-test", title="check_db.py")
             await db.merge(session)
             q = ChatMessage(session_id="check-db-test", role="user", content="Question de test ?")
-            a = ChatMessage(session_id="check-db-test", role="assistant", content="Reponse de test [1].",
-                            check_status="ok", latency_ms=1234.5, ttft_ms=800.0, timings={"encode": 300.0})
-            a.cited_chunks.append(CitedChunk(rank=1, cited=True, title="(RC) Test", section="Prix",
-                                             chunk_ids=["abc"], rerank_score=9.5))
+            a = ChatMessage(
+                session_id="check-db-test",
+                role="assistant",
+                content="Reponse de test [1].",
+                check_status="ok",
+                latency_ms=1234.5,
+                ttft_ms=800.0,
+                timings={"encode": 300.0},
+            )
+            a.cited_chunks.append(
+                CitedChunk(rank=1, cited=True, title="(RC) Test", section="Prix", chunk_ids=["abc"], rerank_score=9.5)
+            )
             db.add_all([q, a])
             await db.flush()
-            db.add(LlmCall(message_id=a.id, provider="nvidia", model="test", prompt_tokens=10,
-                           completion_tokens=5))
-        n_msg = await db.scalar(select(func.count()).select_from(ChatMessage)
-                                .where(ChatMessage.session_id == "check-db-test"))
+            db.add(LlmCall(message_id=a.id, provider="nvidia", model="test", prompt_tokens=10, completion_tokens=5))
+        n_msg = await db.scalar(
+            select(func.count()).select_from(ChatMessage).where(ChatMessage.session_id == "check-db-test")
+        )
         n_cit = await db.scalar(select(func.count()).select_from(CitedChunk))
-        print(f"DB          written and read back: {n_msg} messages in session 'check-db-test', "
-              f"{n_cit} cited chunk(s) in total")
+        print(
+            f"DB          written and read back: {n_msg} messages in session 'check-db-test', "
+            f"{n_cit} cited chunk(s) in total"
+        )
     await engine.dispose()
 
 

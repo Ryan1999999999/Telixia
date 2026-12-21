@@ -42,8 +42,8 @@ REPORT = ROOT / "docs" / "benchmark_hybrid_s3.md"
 CHUNKS = ROOT / "data" / "processed" / "chunks.jsonl"
 SINGLE = ["dense", "bm25", "sparse"]
 FUSIONS = [("dense", "bm25"), ("dense", "bm25_la"), ("dense", "sparse"), ("dense", "bm25_la", "sparse")]
-LANE_LIMIT = 50          # each lane returns 50 candidates
-CANDIDATES = 20          # the fused list handed to the reranker (Recall@20 = candidate recall)
+LANE_LIMIT = 50  # each lane returns 50 candidates
+CANDIDATES = 20  # the fused list handed to the reranker (Recall@20 = candidate recall)
 
 
 def evaluate(gold, per_question, modes_k):
@@ -52,7 +52,7 @@ def evaluate(gold, per_question, modes_k):
     results = {}
     for name, lanes, k in modes_k:
         ranks, doc_ranks = [], []
-        for g, (rankings, payloads) in zip(gold, per_question):
+        for g, (rankings, payloads) in zip(gold, per_question, strict=False):
             if len(lanes) == 1:
                 ids = rankings[lanes[0]][:CANDIDATES]
             else:
@@ -89,32 +89,45 @@ def write_report(results, gold, latency, ks):
         if "## Reading" in prev and "_To complete" not in prev:
             reading = prev.split("## Reading", 1)[1].strip()
     lines = [
-        "# Hybrid retrieval benchmark (session 3)", "",
+        "# Hybrid retrieval benchmark (session 3)",
+        "",
         f"Date: {datetime.now():%Y-%m-%d %H:%M} | gold set: `{GOLD.relative_to(ROOT).as_posix()}` "
         f"({len(gold)} questions) | collection: telixia_docs (children 256 tokens) | "
-        f"RRF k tested: {', '.join(map(str, ks))}", "",
-        "Recall@20 = candidate recall: is the answer among the 20 chunks handed to the reranker?", "",
-        "| Mode | Recall@5 | MRR@10 | DocHit@5 | Recall@20 |", "|---|---|---|---|---|",
+        f"RRF k tested: {', '.join(map(str, ks))}",
+        "",
+        "Recall@20 = candidate recall: is the answer among the 20 chunks handed to the reranker?",
+        "",
+        "| Mode | Recall@5 | MRR@10 | DocHit@5 | Recall@20 |",
+        "|---|---|---|---|---|",
     ]
     for name, r in results.items():
         m = r["metrics"]
-        lines.append(f"| {name} | {m['recall@5']:.0%} | {m['mrr@10']:.2f} | {m['dochit@5']:.0%} "
-                     f"| {m['recall@20']:.0%} |")
+        lines.append(
+            f"| {name} | {m['recall@5']:.0%} | {m['mrr@10']:.2f} | {m['dochit@5']:.0%} | {m['recall@20']:.0%} |"
+        )
     cats = list(next(iter(results.values())).get("by_category", {}))
     if len(cats) > 1:
-        lines += ["", "## By question category", "",
-                  "| Mode | " + " | ".join(f"{c} R@5 | {c} MRR" for c in cats) + " |",
-                  "|---|" + "---|---|" * len(cats)]
+        lines += [
+            "",
+            "## By question category",
+            "",
+            "| Mode | " + " | ".join(f"{c} R@5 | {c} MRR" for c in cats) + " |",
+            "|---|" + "---|---|" * len(cats),
+        ]
         for name, r in results.items():
-            cells = " | ".join(f"{r['by_category'][c]['recall@5']:.0%} | {r['by_category'][c]['mrr@10']:.2f}"
-                               for c in cats)
+            cells = " | ".join(
+                f"{r['by_category'][c]['recall@5']:.0%} | {r['by_category'][c]['mrr@10']:.2f}" for c in cats
+            )
             lines.append(f"| {name} | {cells} |")
-    lines += ["", "## Latency per lane (mean over the questions, ms)", "",
-              "| Stage | Mean (ms) |", "|---|---|"]
+    lines += ["", "## Latency per lane (mean over the questions, ms)", "", "| Stage | Mean (ms) |", "|---|---|"]
     lines += [f"| {k} | {v:.1f} |" for k, v in latency.items()]
-    lines += ["", "## Rank of the first correct result (- = not in the top 20)", "",
-              "| # | Question | " + " | ".join(results) + " |",
-              "|" + "---|" * (2 + len(results))]
+    lines += [
+        "",
+        "## Rank of the first correct result (- = not in the top 20)",
+        "",
+        "| # | Question | " + " | ".join(results) + " |",
+        "|" + "---|" * (2 + len(results)),
+    ]
     for i, g in enumerate(gold):
         q = g["question"] if len(g["question"]) <= 60 else g["question"][:57] + "..."
         cells = [str(r["ranks"][i]) if r["ranks"][i] else "-" for r in results.values()]
@@ -130,6 +143,7 @@ def main() -> None:
     args = ap.parse_args()
 
     from qdrant_client import QdrantClient
+
     from telixia.core.config import get_settings
     from telixia.core.embeddings import Embedder
     from telixia.retrieval.bm25 import BM25Index
@@ -137,8 +151,7 @@ def main() -> None:
 
     gold = load_gold(GOLD)
     settings = get_settings()
-    client = QdrantClient(url=settings.qdrant_url,
-                          api_key=settings.qdrant_api_key.get_secret_value(), timeout=60)
+    client = QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key.get_secret_value(), timeout=60)
     bm25 = BM25Index.from_jsonl(CHUNKS)
     print(f"Gold set: {len(gold)} questions | BM25: {len(bm25)} chunks, {len(bm25.idf)} terms")
     print("Loading BGE-M3...")
@@ -147,6 +160,7 @@ def main() -> None:
     retriever.lane_rankings("warm-up", lanes=tuple(SINGLE))
 
     from telixia.ingestion.quality import detect_language
+
     per_question, lat = [], {"encode": [], "dense": [], "sparse": [], "bm25": []}
     for g in gold:
         rankings, payloads, timings = retriever.lane_rankings(g["question"], lanes=tuple(SINGLE))
@@ -168,16 +182,19 @@ def main() -> None:
     print(f"\n{'mode':<30} {'Recall@5':>9} {'MRR@10':>7} {'DocHit@5':>9} {'Recall@20':>10}")
     for name, r in results.items():
         m = r["metrics"]
-        print(f"{name:<30} {m['recall@5']:>9.0%} {m['mrr@10']:>7.2f} {m['dochit@5']:>9.0%} "
-              f"{m['recall@20']:>10.0%}")
+        print(f"{name:<30} {m['recall@5']:>9.0%} {m['mrr@10']:>7.2f} {m['dochit@5']:>9.0%} {m['recall@20']:>10.0%}")
     if len(cats) > 1:
         print("\nBy question category (Recall@5 / MRR@10):")
         first = next(iter(results.values()))["by_category"]
         print(f"{'mode':<30}" + "".join(f"{cat + ' (' + str(first[cat]['n']) + 'q)':>22}" for cat in cats))
         for name, r in results.items():
-            print(f"{name:<30}" + "".join(
-                f"{r['by_category'][cat]['recall@5']:>13.0%} / {r['by_category'][cat]['mrr@10']:.2f}"
-                for cat in cats))
+            print(
+                f"{name:<30}"
+                + "".join(
+                    f"{r['by_category'][cat]['recall@5']:>13.0%} / {r['by_category'][cat]['mrr@10']:.2f}"
+                    for cat in cats
+                )
+            )
     print("\nLatency (mean ms): " + " | ".join(f"{k} {v:.1f}" for k, v in latency.items()))
     write_report(results, gold, latency, args.k)
     print(f"Report: {REPORT.relative_to(ROOT)}")

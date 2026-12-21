@@ -39,7 +39,7 @@ OUT = ROOT / "eval" / "runs" / "answers.jsonl"
 
 def p95(values: list[float]) -> float:
     s = sorted(values)
-    return s[min(len(s) - 1, int(round(0.95 * (len(s) - 1))))] if s else 0.0
+    return s[min(len(s) - 1, round(0.95 * (len(s) - 1)))] if s else 0.0
 
 
 def load_done(path: Path) -> dict[str, dict]:
@@ -59,8 +59,12 @@ def summary(rows: list[dict]) -> None:
     print("\n" + "=" * 70)
     print(f"Questions: {len(rows)} ({len(in_scope)} in scope, {len(oos)} out of scope)")
     if in_scope:
-        print(f"Retrieval hit (ground-truth chunk retrieved): {len(hit)}/{len(in_scope)} = {len(hit)/len(in_scope):.0%}")
-        print(f"Answered with valid citations:               {len(cited_ok)}/{len(in_scope)} = {len(cited_ok)/len(in_scope):.0%}")
+        print(
+            f"Retrieval hit (ground-truth chunk retrieved): {len(hit)}/{len(in_scope)} = {len(hit) / len(in_scope):.0%}"
+        )
+        print(
+            f"Answered with valid citations:               {len(cited_ok)}/{len(in_scope)} = {len(cited_ok) / len(in_scope):.0%}"
+        )
         print(f"In-scope answered (not wrongly refused):     {len(answered)}/{len(in_scope)}")
     if oos:
         print(f"Out-of-scope correctly refused:              {len(refused)}/{len(oos)}")
@@ -72,8 +76,10 @@ def summary(rows: list[dict]) -> None:
     if problems:
         print("\nTo look at:")
         for r in problems:
-            print(f"  {r['id']:<4} retrieval_hit={r['retrieval_hit']!s:<5} check={r['check']['status']:<17} "
-                  f"{r['question'][:55]}")
+            print(
+                f"  {r['id']:<4} retrieval_hit={r['retrieval_hit']!s:<5} check={r['check']['status']:<17} "
+                f"{r['question'][:55]}"
+            )
 
 
 def main() -> None:
@@ -94,6 +100,7 @@ def main() -> None:
 
     if todo:
         from telixia.generation.pipeline import RagPipeline
+
         t0 = time.perf_counter()
         rag = RagPipeline()
         print(f"Pipeline ready in {time.perf_counter() - t0:.0f}s | LLM {rag.llm.provider}:{rag.llm.model}\n")
@@ -101,25 +108,33 @@ def main() -> None:
             for k, g in enumerate(todo, 1):
                 try:
                     r = rag.ask(g["question"])
-                except Exception as e:                    # quota, network: keep what is done
+                except Exception as e:  # quota, network: keep what is done
                     print(f"{g['id']:<4} ERROR: {str(e)[:250]}\n -> stopped; rerun later to resume.")
                     break
                 retrieved = [cid for s in r.sources for cid in s["chunk_ids"]]
                 row = {
-                    "id": g["id"], "question": g["question"], "category": g["category"], "lang": g["lang"],
-                    "ground_truth": g["ground_truth"], "ground_truth_contexts": g["ground_truth_contexts"],
-                    "answer": r.answer, "contexts": [f"{s['title']} | {s['section']}\n{s['text']}" for s in r.sources],
+                    "id": g["id"],
+                    "question": g["question"],
+                    "category": g["category"],
+                    "lang": g["lang"],
+                    "ground_truth": g["ground_truth"],
+                    "ground_truth_contexts": g["ground_truth_contexts"],
+                    "answer": r.answer,
+                    "contexts": [f"{s['title']} | {s['section']}\n{s['text']}" for s in r.sources],
                     "retrieved_chunk_ids": retrieved,
                     "retrieval_hit": bool(set(retrieved) & set(g["ground_truth_contexts"])),
-                    "check": r.check, "timings": {k2: round(v, 1) for k2, v in r.timings.items()},
+                    "check": r.check,
+                    "timings": {k2: round(v, 1) for k2, v in r.timings.items()},
                     "llm": f"{rag.llm.provider}:{rag.llm.model}",
                 }
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
                 f.flush()
                 done[g["question"]] = row
-                print(f"[{k}/{len(todo)}] {g['id']:<4} hit={row['retrieval_hit']!s:<5} "
-                      f"check={r.check['status']:<9} ttft {r.timings.get('ttft', 0)/1000:5.1f}s | "
-                      f"{r.answer[:70].replace(chr(10), ' ')}")
+                print(
+                    f"[{k}/{len(todo)}] {g['id']:<4} hit={row['retrieval_hit']!s:<5} "
+                    f"check={r.check['status']:<9} ttft {r.timings.get('ttft', 0) / 1000:5.1f}s | "
+                    f"{r.answer[:70].replace(chr(10), ' ')}"
+                )
 
     order = {g["question"]: i for i, g in enumerate(golden)}
     summary(sorted(done.values(), key=lambda r: order.get(r["question"], 999)))

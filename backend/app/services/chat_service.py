@@ -18,20 +18,29 @@ import logging
 import math
 import time
 import uuid
+from collections.abc import AsyncGenerator
 from datetime import datetime, timezone
-from typing import AsyncGenerator
-
-from pydantic import BaseModel
 
 from telixia.services.rag_engine import query_rag
 
 from ..core.database import AsyncSessionLocal
 from ..models.chat import ChatMessage, ChatSession, CitedChunk, LlmCall
-from ..schemas.chat import (CheckDTO, CitationDTO, DoneEvent, ErrorEvent, QueryRequest, ReasoningDTO,
-                            SourcesEvent, StatusEvent, TimingsDTO, TokenEvent, UsageDTO)
+from ..schemas.chat import (
+    CheckDTO,
+    CitationDTO,
+    DoneEvent,
+    ErrorEvent,
+    QueryRequest,
+    ReasoningDTO,
+    SourcesEvent,
+    StatusEvent,
+    TimingsDTO,
+    TokenEvent,
+    UsageDTO,
+)
 
 logger = logging.getLogger("telixia.api")
-_background: set[asyncio.Task] = set()        # keeps a reference so tasks are not garbage-collected
+_background: set[asyncio.Task] = set()  # keeps a reference so tasks are not garbage-collected
 
 # Confidence = sigmoid((score - CENTER) / SCALE). The mmarco reranker returns raw logits (~0..11):
 # a plain sigmoid would give ~1.0 for almost everything. Starting values, to check on the golden set.
@@ -56,7 +65,10 @@ def _where(req: QueryRequest) -> dict | None:
     return where or None
 
 
-async def chat_events(req: QueryRequest) -> AsyncGenerator[BaseModel, None]:
+ChatEvent = StatusEvent | SourcesEvent | TokenEvent | DoneEvent | ErrorEvent
+
+
+async def chat_events(req: QueryRequest) -> AsyncGenerator[ChatEvent, None]:
     started = datetime.now(timezone.utc)
     t0 = time.perf_counter()
     first_token_ms: float | None = None
@@ -85,15 +97,27 @@ async def chat_events(req: QueryRequest) -> AsyncGenerator[BaseModel, None]:
             latency = round((time.perf_counter() - t0) * 1000, 1)
             # For a cached answer, usage and timings describe the ORIGINAL run (flag `cached`).
             raw_usage = ev.get("usage") or {}
-            usage = UsageDTO(prompt_tokens=raw_usage.get("prompt_tokens"),
-                             completion_tokens=raw_usage.get("completion_tokens")) if raw_usage else None
+            usage = (
+                UsageDTO(
+                    prompt_tokens=raw_usage.get("prompt_tokens"), completion_tokens=raw_usage.get("completion_tokens")
+                )
+                if raw_usage
+                else None
+            )
             done = DoneEvent(
-                session_id=req.session_id, message_id=message_id, answer=ev["answer"],
-                sources=[_citation(c) for c in ev["sources"]], check=CheckDTO(**ev["check"]),
-                cached=ev["cached"], latency_ms=latency, total_latency_ms=latency, usage=usage,
+                session_id=req.session_id,
+                message_id=message_id,
+                answer=ev["answer"],
+                sources=[_citation(c) for c in ev["sources"]],
+                check=CheckDTO(**ev["check"]),
+                cached=ev["cached"],
+                latency_ms=latency,
+                total_latency_ms=latency,
+                usage=usage,
                 reasoning=ReasoningDTO(**ev["reasoning"]) if ev.get("reasoning") else None,
                 ttft_ms=round(first_token_ms, 1) if first_token_ms is not None else None,
-                timings=TimingsDTO(**timings))
+                timings=TimingsDTO(**timings),
+            )
             task = asyncio.create_task(save_exchange(req, done, ev, started))
             _background.add(task)
             task.add_done_callback(_background.discard)
@@ -103,29 +127,60 @@ async def chat_events(req: QueryRequest) -> AsyncGenerator[BaseModel, None]:
 async def save_exchange(req: QueryRequest, done: DoneEvent, ev: dict, started: datetime) -> None:
     """Writes session + question + answer + cited chunks + LLM audit in one transaction."""
     try:
-        async with AsyncSessionLocal() as db:
-            async with db.begin():
-                if await db.get(ChatSession, req.session_id) is None:
-                    db.add(ChatSession(id=req.session_id, title=req.prompt[:120]))
-                    await db.flush()
-                db.add(ChatMessage(session_id=req.session_id, role="user", content=req.prompt,
-                                   language=ev.get("language"), created_at=started))
-                answer = ChatMessage(
-                    id=done.message_id, session_id=req.session_id, role="assistant", content=done.answer,
-                    language=ev.get("language"), check_status=done.check.status, cached=done.cached,
-                    latency_ms=done.latency_ms, ttft_ms=done.ttft_ms, timings=ev.get("timings"))
-                for s in done.sources:
-                    answer.cited_chunks.append(CitedChunk(
-                        rank=s.n, cited=s.cited, chunk_ids=s.chunk_ids, doc_id=s.doc_id, title=s.title,
-                        section=s.section, page=s.page, source_url=s.source_url,
-                        rerank_score=s.rerank_score, snippet=s.snippet))
-                db.add(answer)
-                await db.flush()                          # the message must exist before its audit row
-                if not done.cached:
-                    usage, llm = ev.get("usage") or {}, ev.get("llm") or {}
-                    db.add(LlmCall(message_id=done.message_id, provider=llm.get("provider"),
-                                   model=llm.get("model"), prompt_tokens=usage.get("prompt_tokens"),
-                                   completion_tokens=usage.get("completion_tokens"), estimated_cost_usd=0.0))
+        async with AsyncSessionLocal() as db, db.begin():
+            if await db.get(ChatSession, req.session_id) is None:
+                db.add(ChatSession(id=req.session_id, title=req.prompt[:120]))
+                await db.flush()
+            db.add(
+                ChatMessage(
+                    session_id=req.session_id,
+                    role="user",
+                    content=req.prompt,
+                    language=ev.get("language"),
+                    created_at=started,
+                )
+            )
+            answer = ChatMessage(
+                id=done.message_id,
+                session_id=req.session_id,
+                role="assistant",
+                content=done.answer,
+                language=ev.get("language"),
+                check_status=done.check.status,
+                cached=done.cached,
+                latency_ms=done.latency_ms,
+                ttft_ms=done.ttft_ms,
+                timings=ev.get("timings"),
+            )
+            for s in done.sources:
+                answer.cited_chunks.append(
+                    CitedChunk(
+                        rank=s.n,
+                        cited=s.cited,
+                        chunk_ids=s.chunk_ids,
+                        doc_id=s.doc_id,
+                        title=s.title,
+                        section=s.section,
+                        page=s.page,
+                        source_url=s.source_url,
+                        rerank_score=s.rerank_score,
+                        snippet=s.snippet,
+                    )
+                )
+            db.add(answer)
+            await db.flush()  # the message must exist before its audit row
+            if not done.cached:
+                usage, llm = ev.get("usage") or {}, ev.get("llm") or {}
+                db.add(
+                    LlmCall(
+                        message_id=done.message_id,
+                        provider=llm.get("provider"),
+                        model=llm.get("model"),
+                        prompt_tokens=usage.get("prompt_tokens"),
+                        completion_tokens=usage.get("completion_tokens"),
+                        estimated_cost_usd=0.0,
+                    )
+                )
         logger.info("saved exchange %s (session %s)", done.message_id, req.session_id)
     except Exception:
         logger.exception("could not save exchange of session %s", req.session_id)

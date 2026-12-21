@@ -43,12 +43,11 @@ warnings.filterwarnings("ignore", message="Api key is used with an insecure conn
 
 PROCESSED = ROOT / "data" / "processed"
 COLLECTION = "telixia_docs"
-UPSERT_BATCH = 64            # points per Qdrant call (course recommendation: 64 or 128)
-EMBED_BATCH = 8              # texts per forward pass of the model (CPU friendly)
+UPSERT_BATCH = 64  # points per Qdrant call (course recommendation: 64 or 128)
+EMBED_BATCH = 8  # texts per forward pass of the model (CPU friendly)
 
-KEYWORD_FIELDS = ["doc_id", "doc_type", "category", "offer_line", "chunk_type",
-                  "country", "language", "source"]
-PAYLOAD_DROP = {"embed_text", "id"}   # not needed in Qdrant (embed_text = context + text)
+KEYWORD_FIELDS = ["doc_id", "doc_type", "category", "offer_line", "chunk_type", "country", "language", "source"]
+PAYLOAD_DROP = {"embed_text", "id"}  # not needed in Qdrant (embed_text = context + text)
 
 
 def run_step(script: str) -> None:
@@ -67,11 +66,9 @@ def prepare_inputs(force_rebuild: bool) -> bool:
         run_step("download_orange_docs.py")
         if not manifest.exists():
             sys.exit("Download produced no manifest: check the network and data/raw/SOURCES.md")
-    code = [ROOT / "scripts" / "build_chunks.py",
-            *sorted((ROOT / "src" / "telixia" / "ingestion").glob("*.py"))]
+    code = [ROOT / "scripts" / "build_chunks.py", *sorted((ROOT / "src" / "telixia" / "ingestion").glob("*.py"))]
     newest_input = max(p.stat().st_mtime for p in [manifest, *code])
-    stale = (not chunks.exists() or not parents.exists()
-             or chunks.stat().st_mtime < newest_input)
+    stale = not chunks.exists() or not parents.exists() or chunks.stat().st_mtime < newest_input
     if force_rebuild or stale:
         reason = "forced" if force_rebuild else "chunks missing or older than the corpus/chunking code"
         print(f"Building chunks ({reason}).")
@@ -124,22 +121,28 @@ def index_chunks(client: QdrantClient, settings, cache: EmbeddingCache, chunks: 
         print(f"Model on {embedder.device}")
         with tqdm(total=len(missing), desc="encode", unit="chunk") as bar:
             for i in range(0, len(missing), UPSERT_BATCH):
-                batch = missing[i:i + UPSERT_BATCH]
+                batch = missing[i : i + UPSERT_BATCH]
                 enc = embedder.encode([c["embed_text"] for c in batch], batch_size=EMBED_BATCH)
-                cache.put_many([(c["embed_text"], e.dense, e.sparse_indices, e.sparse_values)
-                                for c, e in zip(batch, enc)])
+                cache.put_many(
+                    [
+                        (c["embed_text"], e.dense, e.sparse_indices, e.sparse_values)
+                        for c, e in zip(batch, enc, strict=False)
+                    ]
+                )
                 bar.update(len(batch))
     with tqdm(total=len(chunks), desc="upsert", unit="chunk") as bar:
         for i in range(0, len(chunks), UPSERT_BATCH):
-            batch = chunks[i:i + UPSERT_BATCH]
+            batch = chunks[i : i + UPSERT_BATCH]
             points = []
             for c in batch:
                 dense, idx, val = cache.get(c["embed_text"])
-                points.append(models.PointStruct(
-                    id=c["id"],
-                    vector={"dense": dense, "sparse": models.SparseVector(indices=idx, values=val)},
-                    payload={k: v for k, v in c.items() if k not in PAYLOAD_DROP},
-                ))
+                points.append(
+                    models.PointStruct(
+                        id=c["id"],
+                        vector={"dense": dense, "sparse": models.SparseVector(indices=idx, values=val)},
+                        payload={k: v for k, v in c.items() if k not in PAYLOAD_DROP},
+                    )
+                )
             client.upsert(COLLECTION, points=points, wait=True)
             bar.update(len(batch))
     elapsed = time.time() - start
@@ -151,6 +154,7 @@ def file_info(path: Path) -> tuple[str, int | None]:
     sha = hashlib.sha256(path.read_bytes()).hexdigest()
     try:
         import pymupdf
+
         with pymupdf.open(path) as d:
             return sha, d.page_count
     except Exception:
@@ -180,15 +184,27 @@ def save_registry(settings, chunks: list[dict], parents: list[dict]) -> None:
                 sha256 = EXCLUDED.sha256, n_pages = EXCLUDED.n_pages,
                 n_chunks = EXCLUDED.n_chunks, ingested_at = now()
             """,
-            (doc_id, c0["title"], c0["source_url"],
-             file_path.relative_to(ROOT).as_posix() if file_path else c0["source"],
-             c0["category"], c0["doc_type"], c0["country"], c0["publication_date"],
-             c0["language"], c0["is_synthetic"], sha, n_pages, len(cs)),
+            (
+                doc_id,
+                c0["title"],
+                c0["source_url"],
+                file_path.relative_to(ROOT).as_posix() if file_path else c0["source"],
+                c0["category"],
+                c0["doc_type"],
+                c0["country"],
+                c0["publication_date"],
+                c0["language"],
+                c0["is_synthetic"],
+                sha,
+                n_pages,
+                len(cs),
+            ),
         )
     docs_kept = set(by_doc)
     rows = [
         (p["parent_id"], p["doc_id"], p["section"], p["page_start"], p["page_end"], p["text"])
-        for p in parents if p["doc_id"] in docs_kept
+        for p in parents
+        if p["doc_id"] in docs_kept
     ]
     cur.executemany(
         """
@@ -221,12 +237,11 @@ def main() -> None:
         chunks = chunks[: args.limit]
     print(f"{len(chunks)} chunks, {len(parents)} parents loaded")
 
-    save_registry(settings, chunks, parents)      # parents first: the LLM context store
+    save_registry(settings, chunks, parents)  # parents first: the LLM context store
 
-    client = QdrantClient(url=settings.qdrant_url,
-                          api_key=settings.qdrant_api_key.get_secret_value(), timeout=120)
+    client = QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key.get_secret_value(), timeout=120)
     cache = EmbeddingCache(PROCESSED / "embedding_cache.sqlite")
-    synced = seed_from_qdrant(client, cache, COLLECTION)     # before a recreate deletes them
+    synced = seed_from_qdrant(client, cache, COLLECTION)  # before a recreate deletes them
     print(f"Embedding cache: {cache.size()} vectors ({synced} synced from '{COLLECTION}')")
     recreate = args.recreate or (rebuilt and not args.limit)
     if recreate and not args.recreate:

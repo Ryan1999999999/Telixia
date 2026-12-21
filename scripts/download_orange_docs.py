@@ -106,19 +106,21 @@ def main() -> None:
                     print(f"  [fail] {title[:70]}: {e}")
                     continue
 
-            rows.append({
-                "doc_id": doc_id,
-                "title": title,
-                "doc_type": doc_type,
-                "category": "contrat",
-                "folder": folder,
-                "file_path": path.relative_to(ROOT).as_posix(),
-                "source_url": url,
-                "country": "FR",
-                "language": "fr",
-                "is_synthetic": False,
-                "downloaded_at": date.today().isoformat(),
-            })
+            rows.append(
+                {
+                    "doc_id": doc_id,
+                    "title": title,
+                    "doc_type": doc_type,
+                    "category": "contrat",
+                    "folder": folder,
+                    "file_path": path.relative_to(ROOT).as_posix(),
+                    "source_url": url,
+                    "country": "FR",
+                    "language": "fr",
+                    "is_synthetic": False,
+                    "downloaded_at": date.today().isoformat(),
+                }
+            )
 
     if not rows:
         print("\nNo documents downloaded - the page structure may have changed.")

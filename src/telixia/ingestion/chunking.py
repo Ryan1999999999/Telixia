@@ -18,8 +18,8 @@ distinguishable in vector space.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
 
 from .pdf_extract import Block
 
@@ -38,7 +38,7 @@ DATE = re.compile(
     r"\s*:?\s*(\d{1,2})[/.](\d{1,2})[/.](\d{4})",
     re.I,
 )
-CAPTION_TOKENS = 30        # a text this short just before a table is its caption
+CAPTION_TOKENS = 30  # a text this short just before a table is its caption
 SENTENCE_END = re.compile(r"(?<=[.!?;:])\s+(?=[A-Z\u00c0-\u00d6\u00d8-\u00dd0-9\u25a0\u2022\-(\"])")
 
 
@@ -51,7 +51,7 @@ def family_of(doc_type: str) -> str:
 
 
 def find_publication_date(blocks: list[Block]) -> str | None:
-    for b in blocks[:40]:                      # the date is printed near the top
+    for b in blocks[:40]:  # the date is printed near the top
         m = DATE.search(b.text.replace("\n", " "))
         if m:
             d, mth, y = m.groups()
@@ -64,7 +64,7 @@ class Section:
     title: str
     page_start: int
     page_end: int
-    units: list[tuple[str, str]] = field(default_factory=list)   # (kind, text)
+    units: list[tuple[str, str]] = field(default_factory=list)  # (kind, text)
 
 
 def _is_heading(line: str, family: str) -> str | None:
@@ -110,9 +110,8 @@ def split_sections(blocks: list[Block], family: str) -> list[Section]:
                     paragraph = []
                 current = start(title, b.page)
                 just_started = True
-            elif (family == "legal" and just_started and len(line.split()) <= 3
-                  and not line.endswith((".", ":"))):
-                current.title = f"{current.title} {line}"     # heading wrapped on 2 lines
+            elif family == "legal" and just_started and len(line.split()) <= 3 and not line.endswith((".", ":")):
+                current.title = f"{current.title} {line}"  # heading wrapped on 2 lines
                 just_started = False
             else:
                 paragraph.append(line)
@@ -128,6 +127,7 @@ def split_sections(blocks: list[Block], family: str) -> list[Section]:
 # packing helpers
 # ---------------------------------------------------------------------------
 
+
 def _split_long_text(text: str, budget: int, count: Callable[[str], int]) -> list[str]:
     """Paragraph -> sentences -> word windows, each <= budget tokens."""
     if count(text) <= budget:
@@ -139,7 +139,7 @@ def _split_long_text(text: str, budget: int, count: Callable[[str], int]) -> lis
             continue
         words, buf = sent.split(), []
         for w in words:
-            if buf and count(" ".join(buf + [w])) > budget:
+            if buf and count(" ".join([*buf, w])) > budget:
                 pieces.append(" ".join(buf))
                 buf = []
             buf.append(w)
@@ -165,8 +165,7 @@ def _split_table(md: str, budget: int, count: Callable[[str], int]) -> list[str]
     return pieces
 
 
-def pack(units: list[tuple[str, str]], budget: int, overlap: int,
-         count: Callable[[str], int]) -> list[tuple[str, str]]:
+def pack(units: list[tuple[str, str]], budget: int, overlap: int, count: Callable[[str], int]) -> list[tuple[str, str]]:
     """Greedy packing of (kind, text) units into chunks <= budget tokens.
 
     Text chunks overlap by their last sentences (<= overlap tokens); tables never overlap
@@ -189,18 +188,18 @@ def pack(units: list[tuple[str, str]], budget: int, overlap: int,
     for kind, text in atoms:
         if kind == "table":
             caption = ""
-            if buf and count(" ".join(buf)) <= CAPTION_TOKENS:   # e.g. "Tarifs par mois"
+            if buf and count(" ".join(buf)) <= CAPTION_TOKENS:  # e.g. "Tarifs par mois"
                 caption = " ".join(buf) + "\n"
             else:
                 flush()
             buf = []
             chunks.append(("table", caption + text))
             continue
-        if buf and count(" ".join(buf + [text])) > budget:
+        if buf and count(" ".join([*buf, text])) > budget:
             flush()
-            tail: list[str] = []                       # overlap: last sentences of previous chunk
+            tail: list[str] = []  # overlap: last sentences of previous chunk
             for sent in reversed(SENTENCE_END.split(" ".join(buf))):
-                if count(" ".join([sent] + tail)) > overlap:
+                if count(" ".join([sent, *tail])) > overlap:
                     break
                 tail.insert(0, sent)
             buf = tail
@@ -209,11 +208,10 @@ def pack(units: list[tuple[str, str]], budget: int, overlap: int,
     return chunks
 
 
-def make_parents(section: Section, parent_budget: int,
-                 count: Callable[[str], int]) -> list[list[tuple[str, str]]]:
+def make_parents(section: Section, parent_budget: int, count: Callable[[str], int]) -> list[list[tuple[str, str]]]:
     """Split a section into one or more parents (lists of units) of <= parent_budget tokens."""
     units: list[tuple[str, str]] = []
-    for kind, text in section.units:                   # a single huge paragraph/table is split first
+    for kind, text in section.units:  # a single huge paragraph/table is split first
         splitter = _split_table if kind == "table" else _split_long_text
         units += [(kind, t) for t in splitter(text, parent_budget, count)]
     parents, buf, size = [], [], 0

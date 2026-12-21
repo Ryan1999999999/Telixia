@@ -24,15 +24,102 @@ from pathlib import Path
 
 STOPWORDS = {
     # French
-    "le", "la", "les", "l", "de", "des", "du", "d", "et", "en", "un", "une", "pour", "par",
-    "sur", "au", "aux", "dans", "est", "sont", "que", "qui", "quoi", "ou", "vous", "votre",
-    "vos", "nous", "notre", "il", "elle", "ils", "ce", "cet", "cette", "ces", "se", "sa", "son",
-    "ses", "leur", "leurs", "avec", "sans", "pas", "ne", "plus", "y", "a", "quel", "quelle",
-    "quels", "quelles", "comment", "combien", "est-il", "t", "s", "qu", "c", "j", "m", "n",
+    "le",
+    "la",
+    "les",
+    "l",
+    "de",
+    "des",
+    "du",
+    "d",
+    "et",
+    "en",
+    "un",
+    "une",
+    "pour",
+    "par",
+    "sur",
+    "au",
+    "aux",
+    "dans",
+    "est",
+    "sont",
+    "que",
+    "qui",
+    "quoi",
+    "ou",
+    "vous",
+    "votre",
+    "vos",
+    "nous",
+    "notre",
+    "il",
+    "elle",
+    "ils",
+    "ce",
+    "cet",
+    "cette",
+    "ces",
+    "se",
+    "sa",
+    "son",
+    "ses",
+    "leur",
+    "leurs",
+    "avec",
+    "sans",
+    "pas",
+    "ne",
+    "plus",
+    "y",
+    "a",
+    "quel",
+    "quelle",
+    "quels",
+    "quelles",
+    "comment",
+    "combien",
+    "est-il",
+    "t",
+    "s",
+    "qu",
+    "c",
+    "j",
+    "m",
+    "n",
     # English
-    "the", "of", "and", "to", "in", "is", "for", "you", "your", "on", "with", "are", "be",
-    "this", "by", "or", "at", "from", "as", "an", "what", "how", "do", "does", "i", "my", "it",
-    "can", "which", "when", "after", "many",
+    "the",
+    "of",
+    "and",
+    "to",
+    "in",
+    "is",
+    "for",
+    "you",
+    "your",
+    "on",
+    "with",
+    "are",
+    "be",
+    "this",
+    "by",
+    "or",
+    "at",
+    "from",
+    "as",
+    "an",
+    "what",
+    "how",
+    "do",
+    "does",
+    "i",
+    "my",
+    "it",
+    "can",
+    "which",
+    "when",
+    "after",
+    "many",
 }
 # words and numbers; a trailing "+" is kept so that "5g+" and "5g" stay different terms
 TOKEN = re.compile(r"[a-z0-9]+\+?")
@@ -42,8 +129,7 @@ def tokenize(text: str) -> list[str]:
     """Lowercase, remove accents, split on non-alphanumerics, drop stopwords."""
     text = unicodedata.normalize("NFKD", text.lower())
     text = "".join(ch for ch in text if not unicodedata.combining(ch))
-    return [t for t in TOKEN.findall(text)
-            if t not in STOPWORDS and (len(t) > 1 or t.isdigit())]
+    return [t for t in TOKEN.findall(text) if t not in STOPWORDS and (len(t) > 1 or t.isdigit())]
 
 
 class BM25Index:
@@ -57,7 +143,7 @@ class BM25Index:
         self.avgdl = 0.0
 
     @classmethod
-    def from_jsonl(cls, path: Path, text_field: str = "embed_text", **kw) -> "BM25Index":
+    def from_jsonl(cls, path: Path, text_field: str = "embed_text", **kw) -> BM25Index:
         """Indexes the same text that was embedded (title | section + chunk text)."""
         index = cls(**kw)
         with Path(path).open(encoding="utf-8") as f:
@@ -81,8 +167,7 @@ class BM25Index:
     def finalize(self) -> None:
         n = len(self.ids)
         self.avgdl = sum(self.doc_len) / max(n, 1)
-        self.idf = {t: math.log(1 + (n - len(p) + 0.5) / (len(p) + 0.5))
-                    for t, p in self.postings.items()}
+        self.idf = {t: math.log(1 + (n - len(p) + 0.5) / (len(p) + 0.5)) for t, p in self.postings.items()}
 
     def _allowed(self, idx: int, where: dict | None) -> bool:
         if not where:

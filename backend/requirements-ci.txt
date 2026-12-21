@@ -1,0 +1,18 @@
+# Lightweight dependencies for the CI (session 6): API + tests + quality tools.
+# The tests mock the RAG engine, so torch / BGE-M3 / the cross-encoder / Qdrant are NOT needed here.
+# Versions pinned to the ones the suite was validated with (reproducible builds).
+fastapi==0.162.5
+starlette==1.7.0
+pydantic==2.14.4
+pydantic-settings==2.15.0
+sse-starlette==3.5.1
+SQLAlchemy==2.0.59
+asyncpg==0.32.0
+greenlet==3.5.6
+httpx==0.29.0
+python-dotenv==1.2.4
+pytest==9.2.0
+pytest-asyncio==1.5.0
+pytest-cov==7.1.0
+ruff==0.17.8
+mypy==2.5.0

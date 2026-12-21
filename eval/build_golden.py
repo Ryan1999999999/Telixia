@@ -86,8 +86,10 @@ def reference_context(matches: list[dict], parents: dict[str, dict]) -> str:
 def check(entries: list[dict]) -> None:
     todo = [e for e in entries if not e.get("validated")]
     empty = [e for e in entries if not e.get("ground_truth")]
-    print(f"{len(entries)} entries | validated {len(entries) - len(todo)} | still to validate {len(todo)}"
-          f" | without answer {len(empty)}")
+    print(
+        f"{len(entries)} entries | validated {len(entries) - len(todo)} | still to validate {len(todo)}"
+        f" | without answer {len(empty)}"
+    )
     for e in todo:
         print(f"  {e['id']:<5} {e['question'][:80]}")
 
@@ -119,13 +121,18 @@ def main() -> None:
         lang = (g.get("lang") or "fr").strip() or "fr"
         matches = matching_chunks(g, chunks)
         entry = {
-            "id": f"Q{i}", "question": g["question"], "lang": lang,
-            "category": g.get("category") or "", "expected_title": g["expected_title"],
+            "id": f"Q{i}",
+            "question": g["question"],
+            "lang": lang,
+            "category": g.get("category") or "",
+            "expected_title": g["expected_title"],
             "expected_section": g["expected_section"],
-            "ground_truth": "", "ground_truth_contexts": [c["id"] for c in matches],
+            "ground_truth": "",
+            "ground_truth_contexts": [c["id"] for c in matches],
             "ground_truth_chunk_keys": [c["chunk_id"] for c in matches],
             "reference_context": reference_context(matches, parents),
-            "validated": False, "drafted_by": "",
+            "validated": False,
+            "drafted_by": "",
         }
         old = previous.get(g["question"])
         keep = old and old.get("ground_truth") and (old.get("validated") or not args.redraft)
@@ -133,16 +140,21 @@ def main() -> None:
             entry.update({k: old[k] for k in ("ground_truth", "validated", "drafted_by") if k in old})
             print(f"{entry['id']:<4} kept ({'validated' if old.get('validated') else 'draft'})")
         elif not matches:
-            print(f"{entry['id']:<4} WARNING: no chunk matches '{g['expected_title']}' / "
-                  f"'{g['expected_section']}' -> check the gold set")
+            print(
+                f"{entry['id']:<4} WARNING: no chunk matches '{g['expected_title']}' / "
+                f"'{g['expected_section']}' -> check the gold set"
+            )
         elif llm_down:
             print(f"{entry['id']:<4} skipped (LLM quota reached): rerun later to draft it")
         else:
-            prompt = DRAFT_PROMPT.format(language="English" if lang == "en" else "French",
-                                         context=entry["reference_context"], question=g["question"])
+            prompt = DRAFT_PROMPT.format(
+                language="English" if lang == "en" else "French",
+                context=entry["reference_context"],
+                question=g["question"],
+            )
             try:
                 answer = llm.complete([{"role": "user", "content": prompt}]).strip()
-            except Exception as e:                # quota, network...: keep what is done, go on
+            except Exception as e:  # quota, network...: keep what is done, go on
                 print(f"{entry['id']:<4} LLM ERROR: {str(e)[:300]}")
                 print("     -> stopping the drafts; everything done so far is saved. Rerun later.")
                 llm_down = True
@@ -156,13 +168,22 @@ def main() -> None:
 
     for j, (q, lang) in enumerate(OUT_OF_SCOPE, len(gold) + 1):
         old = previous.get(q, {})
-        entries.append({
-            "id": f"Q{j}", "question": q, "lang": lang, "category": "out_of_scope",
-            "expected_title": "", "expected_section": "",
-            "ground_truth": REFUSAL_EN if lang == "en" else REFUSAL_FR,
-            "ground_truth_contexts": [], "ground_truth_chunk_keys": [], "reference_context": "",
-            "validated": old.get("validated", True), "drafted_by": "fixed refusal sentence",
-        })
+        entries.append(
+            {
+                "id": f"Q{j}",
+                "question": q,
+                "lang": lang,
+                "category": "out_of_scope",
+                "expected_title": "",
+                "expected_section": "",
+                "ground_truth": REFUSAL_EN if lang == "en" else REFUSAL_FR,
+                "ground_truth_contexts": [],
+                "ground_truth_chunk_keys": [],
+                "reference_context": "",
+                "validated": old.get("validated", True),
+                "drafted_by": "fixed refusal sentence",
+            }
+        )
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(entries, ensure_ascii=False, indent=2), encoding="utf-8")

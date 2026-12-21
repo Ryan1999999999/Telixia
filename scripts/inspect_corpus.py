@@ -8,6 +8,7 @@ tables detected, "Article" headings. Writes:
     data/processed/samples/<doc_type>.txt     text of one example per type
 """
 
+import contextlib
 import csv
 import re
 from collections import defaultdict
@@ -31,15 +32,12 @@ def analyse(pdf_path: Path) -> tuple[dict, str]:
         n = len(text.split())
         words += n
         if n < 20:
-            empty += 1                 # almost no text: image / scanned / cover page
-        try:
+            empty += 1  # almost no text: image / scanned / cover page
+        with contextlib.suppress(Exception):
             tables += len(page.find_tables().tables)
-        except Exception:
-            pass
         articles += len(ARTICLE.findall(text))
         text_parts.append(f"\n===== page {page.number + 1} =====\n{text}")
-    stats = {"pages": doc.page_count, "words": words, "empty_pages": empty,
-             "tables": tables, "articles": articles}
+    stats = {"pages": doc.page_count, "words": words, "empty_pages": empty, "tables": tables, "articles": articles}
     doc.close()
     return stats, "".join(text_parts)
 
@@ -62,9 +60,8 @@ def main() -> None:
             continue
         rows.append({"doc_id": d["doc_id"], "doc_type": d["doc_type"], **stats})
         by_type[d["doc_type"]].append(stats)
-        if d["doc_type"] not in sampled:          # keep the first example of each type
-            (SAMPLES / f"{d['doc_type']}.txt").write_text(
-                f"{d['title']}\n{d['file_path']}\n{text}", encoding="utf-8")
+        if d["doc_type"] not in sampled:  # keep the first example of each type
+            (SAMPLES / f"{d['doc_type']}.txt").write_text(f"{d['title']}\n{d['file_path']}\n{text}", encoding="utf-8")
             sampled.add(d["doc_type"])
 
     with (OUT / "corpus_stats.csv").open("w", newline="", encoding="utf-8") as f:
@@ -73,8 +70,10 @@ def main() -> None:
         w.writerows(rows)
 
     print(f"\n{len(rows)} documents analysed\n")
-    print(f"{'type':<11}{'docs':>5}{'pages':>7}{'avg p.':>8}{'words':>9}{'avg w.':>8}"
-          f"{'tables':>8}{'articles':>10}{'empty p.':>10}")
+    print(
+        f"{'type':<11}{'docs':>5}{'pages':>7}{'avg p.':>8}{'words':>9}{'avg w.':>8}"
+        f"{'tables':>8}{'articles':>10}{'empty p.':>10}"
+    )
     total = defaultdict(int)
     for t, lst in sorted(by_type.items(), key=lambda x: -len(x[1])):
         p = sum(s["pages"] for s in lst)
@@ -82,12 +81,13 @@ def main() -> None:
         tb = sum(s["tables"] for s in lst)
         ar = sum(s["articles"] for s in lst)
         em = sum(s["empty_pages"] for s in lst)
-        print(f"{t:<11}{len(lst):>5}{p:>7}{p/len(lst):>8.1f}{w:>9}{w/len(lst):>8.0f}"
-              f"{tb:>8}{ar:>10}{em:>10}")
+        print(f"{t:<11}{len(lst):>5}{p:>7}{p / len(lst):>8.1f}{w:>9}{w / len(lst):>8.0f}{tb:>8}{ar:>10}{em:>10}")
         for k, v in (("docs", len(lst)), ("pages", p), ("words", w)):
             total[k] += v
-    print(f"\nTOTAL: {total['docs']} docs, {total['pages']} pages, {total['words']:,} words"
-          f" (~{int(total['words'] * 1.4):,} tokens)")
+    print(
+        f"\nTOTAL: {total['docs']} docs, {total['pages']} pages, {total['words']:,} words"
+        f" (~{int(total['words'] * 1.4):,} tokens)"
+    )
     print(f"Details: {(OUT / 'corpus_stats.csv').relative_to(ROOT)}")
     print(f"Samples: {SAMPLES.relative_to(ROOT)}")
 

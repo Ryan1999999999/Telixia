@@ -60,8 +60,10 @@ def main() -> None:
         while True:
             ok, missing = number_check(e["ground_truth"], e["reference_context"])
             print("=" * 100)
-            print(f"[{k}/{len(todo)}] {e['id']}  ({e['category']}, {e['lang']})  expected: "
-                  f"{e['expected_title']} / {e['expected_section']}")
+            print(
+                f"[{k}/{len(todo)}] {e['id']}  ({e['category']}, {e['lang']})  expected: "
+                f"{e['expected_title']} / {e['expected_section']}"
+            )
             print(f"QUESTION : {e['question']}")
             print("ANSWER   : " + textwrap.fill(e["ground_truth"], 100, subsequent_indent=" " * 11))
             print("-" * 100 + "\nCONTRACT TEXT (numbers of the answer marked >> <<):")
@@ -87,7 +89,7 @@ def main() -> None:
                     e["ground_truth"], e["validated"] = new, False
                     e["drafted_by"] = (e.get("drafted_by") or "") + " + edited by hand"
                     save(entries)
-                continue                      # show it again, then validate
+                continue  # show it again, then validate
             if choice == "s":
                 break
             if choice == "q":

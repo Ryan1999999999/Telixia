@@ -17,10 +17,12 @@ from __future__ import annotations
 import os
 import threading
 import time
-from typing import Iterator
+from collections.abc import Iterator
+from typing import Any
 
 try:
     from dotenv import load_dotenv
+
     load_dotenv()
 except ImportError:
     pass
@@ -41,7 +43,7 @@ def _text_of(content) -> str:
     for part in content:
         kind = getattr(part, "type", None) or (part.get("type") if isinstance(part, dict) else None)
         if kind not in (None, "text"):
-            continue                                   # skip "thinking" chunks
+            continue  # skip "thinking" chunks
         text = getattr(part, "text", None) or (part.get("text") if isinstance(part, dict) else None)
         parts.append(text or "")
     return "".join(parts)
@@ -59,34 +61,45 @@ OPENAI_COMPATIBLE = {
     "grok": ("XAI_API_KEY", "https://api.x.ai/v1"),
     "groq": ("GROQ_API_KEY", "https://api.groq.com/openai/v1"),
 }
-DEFAULT_MODELS = {"mistral": "mistral-small-latest", "gemini": "gemini-flash-latest", "grok": "grok-4.3", "groq": "openai/gpt-oss-120b"}
+DEFAULT_MODELS = {
+    "mistral": "mistral-small-latest",
+    "gemini": "gemini-flash-latest",
+    "grok": "grok-4.3",
+    "groq": "openai/gpt-oss-120b",
+}
 
 
 class LLMClient:
     _lock = threading.Lock()
     _last_call = 0.0
 
-    def __init__(self, provider: str | None = None, model: str | None = None,
-                 temperature: float | None = None, max_tokens: int | None = None):
+    def __init__(
+        self,
+        provider: str | None = None,
+        model: str | None = None,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+    ):
         self.provider = (provider or _env("LLM_PROVIDER", "mistral")).lower()
         self.model = model or _env("LLM_MODEL", DEFAULT_MODELS.get(self.provider, ""))
         self.temperature = float(_env("LLM_TEMPERATURE", "0.1")) if temperature is None else temperature
         self.max_tokens = int(_env("LLM_MAX_TOKENS", "600")) if max_tokens is None else max_tokens
         self.reasoning_effort = _env("LLM_REASONING_EFFORT", "none")
-        if self.reasoning_effort.lower() in ("off", "default"):   # do not send the parameter
+        if self.reasoning_effort.lower() in ("off", "default"):  # do not send the parameter
             self.reasoning_effort = ""
         self.min_interval = float(_env("LLM_MIN_INTERVAL", "1.1"))
         self.max_retries = 5
         self.last_usage = None
+        self._client: Any = None  # Mistral or OpenAI client, depending on the provider
 
         if self.provider == "mistral":
             key = os.getenv("MISTRAL_API_KEY")
             if not key:
                 raise RuntimeError("MISTRAL_API_KEY missing: add it to .env (never in the code)")
             try:
-                from mistralai.client import Mistral          # SDK v2+
+                from mistralai.client import Mistral  # SDK v2+
             except ImportError:
-                from mistralai import Mistral                 # SDK v1
+                from mistralai import Mistral  # type: ignore[attr-defined, no-redef, unused-ignore]  # SDK v1
             self._client = Mistral(api_key=key)
         elif self.provider in OPENAI_COMPATIBLE:
             key_name, base_url = OPENAI_COMPATIBLE[self.provider]
@@ -94,6 +107,7 @@ class LLMClient:
             if not key:
                 raise RuntimeError(f"{key_name} missing: add it to .env (never in the code)")
             from openai import OpenAI
+
             self._client = OpenAI(api_key=key, base_url=base_url)
         else:
             raise ValueError(f"unknown LLM_PROVIDER: {self.provider}")
@@ -112,7 +126,7 @@ class LLMClient:
         The first event is read inside the retry loop: some errors (429) only show up
         when the stream starts. Returns an iterator over all events, first one included.
         """
-        if self.reasoning_effort:                         # mistral: none | gemini 3: minimal
+        if self.reasoning_effort:  # mistral: none | gemini 3: minimal
             kwargs["reasoning_effort"] = self.reasoning_effort
         attempt = 0
         while True:
@@ -122,39 +136,43 @@ class LLMClient:
                 first = next(events, None)
                 break
             except TypeError:
-                if "reasoning_effort" not in kwargs:      # SDK too old for this option: drop it
+                if "reasoning_effort" not in kwargs:  # SDK too old for this option: drop it
                     raise
                 kwargs.pop("reasoning_effort")
                 self.reasoning_effort = ""
             except Exception as e:
                 if "stream_options" in kwargs and "stream_options" in str(e):
-                    kwargs.pop("stream_options")        # provider does not support usage in streams
+                    kwargs.pop("stream_options")  # provider does not support usage in streams
                     continue
                 if "402" in str(e) or getattr(e, "status_code", None) == 402:
-                    raise RuntimeError(f"{self.provider}: HTTP 402, no API plan or budget on this account. "
-                                       "Activate API access in the provider console, or change LLM_PROVIDER "
-                                       "in .env.") from None
+                    raise RuntimeError(
+                        f"{self.provider}: HTTP 402, no API plan or budget on this account. "
+                        "Activate API access in the provider console, or change LLM_PROVIDER "
+                        "in .env."
+                    ) from None
                 attempt += 1
                 if not _is_rate_limit(e):
                     raise
                 if attempt >= self.max_retries:
                     body = getattr(getattr(e, "response", None), "text", "") or str(e)
-                    raise RuntimeError(f"{self.provider}: rate limit / quota still exceeded after "
-                                       f"{attempt} tries (HTTP 429). Details: {body[:400]}") from None
-                time.sleep(2 ** attempt)                  # 2, 4, 8, 16 s
+                    raise RuntimeError(
+                        f"{self.provider}: rate limit / quota still exceeded after "
+                        f"{attempt} tries (HTTP 429). Details: {body[:400]}"
+                    ) from None
+                time.sleep(2**attempt)  # 2, 4, 8, 16 s
 
         def chain():
             if first is not None:
                 yield first
             yield from events
+
         return chain()
 
     # ------------------------------------------------------------------ API
     def stream(self, messages: list[dict]) -> Iterator[str]:
         self.last_usage = None
-        self.last_finish = None          # "length" = cut by LLM_MAX_TOKENS
-        common = dict(model=self.model, messages=messages, temperature=self.temperature,
-                      max_tokens=self.max_tokens)
+        self.last_finish = None  # "length" = cut by LLM_MAX_TOKENS
+        common = dict(model=self.model, messages=messages, temperature=self.temperature, max_tokens=self.max_tokens)
         if self.provider == "mistral":
             events = self._open_stream(self._client.chat.stream, **common)
             for event in events:
@@ -168,8 +186,9 @@ class LLMClient:
                     if piece:
                         yield piece
         else:
-            chunks = self._open_stream(self._client.chat.completions.create, stream=True,
-                                       stream_options={"include_usage": True}, **common)
+            chunks = self._open_stream(
+                self._client.chat.completions.create, stream=True, stream_options={"include_usage": True}, **common
+            )
             for chunk in chunks:
                 if getattr(chunk, "usage", None):
                     self.last_usage = chunk.usage

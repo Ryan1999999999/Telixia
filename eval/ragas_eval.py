@@ -65,6 +65,7 @@ BASE_URLS = {
 
 try:
     from dotenv import load_dotenv
+
     load_dotenv(ROOT / ".env")
 except ImportError:
     pass
@@ -91,7 +92,7 @@ def make_judge():
     max_tokens = int(os.getenv("JUDGE_MAX_TOKENS", "4096"))
     try:
         llm = llm_factory(model, client=client, max_tokens=max_tokens)
-    except TypeError:                                   # this version takes no extra settings
+    except TypeError:  # this version takes no extra settings
         llm = llm_factory(model, client=client)
     return llm, f"{provider}:{model}"
 
@@ -126,6 +127,7 @@ def make_embeddings():
 
 def make_metrics(llm, embeddings) -> dict:
     from ragas.metrics.collections import AnswerRelevancy, ContextRecall, Faithfulness
+
     return {
         "faithfulness": Faithfulness(llm=llm),
         "answer_relevancy": AnswerRelevancy(llm=llm, embeddings=embeddings),
@@ -135,13 +137,15 @@ def make_metrics(llm, embeddings) -> dict:
 
 async def score_one(metric_name: str, scorer, row: dict) -> float:
     if metric_name == "faithfulness":
-        res = await scorer.ascore(user_input=row["question"], response=row["answer"],
-                                  retrieved_contexts=row["contexts"])
+        res = await scorer.ascore(
+            user_input=row["question"], response=row["answer"], retrieved_contexts=row["contexts"]
+        )
     elif metric_name == "answer_relevancy":
         res = await scorer.ascore(user_input=row["question"], response=row["answer"])
     else:
-        res = await scorer.ascore(user_input=row["question"], retrieved_contexts=row["contexts"],
-                                  reference=row["ground_truth"])
+        res = await scorer.ascore(
+            user_input=row["question"], retrieved_contexts=row["contexts"], reference=row["ground_truth"]
+        )
     value = getattr(res, "value", res)
     return float(value)
 
@@ -153,7 +157,7 @@ def fmt(v) -> str:
 
 def p95(values: list[float]) -> float:
     s = sorted(values)
-    return s[min(len(s) - 1, int(round(0.95 * (len(s) - 1))))] if s else 0.0
+    return s[min(len(s) - 1, round(0.95 * (len(s) - 1)))] if s else 0.0
 
 
 def write_report(answers: list[dict], scores: dict, judge: str) -> None:
@@ -172,12 +176,18 @@ def write_report(answers: list[dict], scores: dict, judge: str) -> None:
             reading = prev.split("## Reading", 1)[1].strip()
 
     gen = answers[0].get("llm", "?") if answers else "?"
-    lines = ["# Ragas evaluation (session 3)", "",
-             f"Date: {datetime.now():%Y-%m-%d %H:%M} | generator: `{gen}` | judge: `{judge}` | "
-             f"embeddings (answer relevancy): local BGE-M3 | {len(in_scope)} in-scope questions "
-             f"+ {len(oos)} out-of-scope", "",
-             "## Averages", "", "| Metric | All | " + " | ".join(sorted({r['category'] for r in in_scope})) + " |",
-             "|---|---|" + "---|" * len({r['category'] for r in in_scope})]
+    lines = [
+        "# Ragas evaluation (session 3)",
+        "",
+        f"Date: {datetime.now():%Y-%m-%d %H:%M} | generator: `{gen}` | judge: `{judge}` | "
+        f"embeddings (answer relevancy): local BGE-M3 | {len(in_scope)} in-scope questions "
+        f"+ {len(oos)} out-of-scope",
+        "",
+        "## Averages",
+        "",
+        "| Metric | All | " + " | ".join(sorted({r["category"] for r in in_scope})) + " |",
+        "|---|---|" + "---|" * len({r["category"] for r in in_scope}),
+    ]
     cats = sorted({r["category"] for r in in_scope})
     for m in METRICS:
         overall, n = avg(m, in_scope)
@@ -187,23 +197,36 @@ def write_report(answers: list[dict], scores: dict, judge: str) -> None:
     hit = sum(r["retrieval_hit"] for r in in_scope)
     cited = sum(r["check"]["status"] == "ok" for r in in_scope)
     refused = sum(r["check"]["status"] == "refusal" for r in oos)
-    lines += ["", "## Metrics without judge", "", "| Metric | Value |", "|---|---|",
-              f"| Retrieval hit (a ground-truth chunk was retrieved) | {hit}/{len(in_scope)} |",
-              f"| Answers with valid citations | {cited}/{len(in_scope)} |",
-              f"| Out-of-scope questions refused | {refused}/{len(oos)} |"]
+    lines += [
+        "",
+        "## Metrics without judge",
+        "",
+        "| Metric | Value |",
+        "|---|---|",
+        f"| Retrieval hit (a ground-truth chunk was retrieved) | {hit}/{len(in_scope)} |",
+        f"| Answers with valid citations | {cited}/{len(in_scope)} |",
+        f"| Out-of-scope questions refused | {refused}/{len(oos)} |",
+    ]
     for stage in ("encode", "dense", "rerank", "ttft", "total"):
         vals = [r["timings"][stage] for r in answers if stage in r.get("timings", {})]
         if vals:
             lines.append(f"| Latency {stage} (median / p95) | {median(vals):.0f} / {p95(vals):.0f} ms |")
 
-    lines += ["", "## Per question", "",
-              "| # | Category | Question | Faithfulness | Answer relevancy | Context recall | Retrieval hit | Check |",
-              "|---|---|---|---|---|---|---|---|"]
+    lines += [
+        "",
+        "## Per question",
+        "",
+        "| # | Category | Question | Faithfulness | Answer relevancy | Context recall | Retrieval hit | Check |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
     for r in answers:
         q = r["question"] if len(r["question"]) <= 60 else r["question"][:57] + "..."
         vals = [fmt(scores.get((r["id"], m))) for m in METRICS] if r["category"] != "out_of_scope" else ["n/a"] * 3
-        lines.append(f"| {r['id']} | {r['category']} | {q} | " + " | ".join(vals)
-                     + f" | {'yes' if r['retrieval_hit'] else 'no'} | {r['check']['status']} |")
+        lines.append(
+            f"| {r['id']} | {r['category']} | {q} | "
+            + " | ".join(vals)
+            + f" | {'yes' if r['retrieval_hit'] else 'no'} | {r['check']['status']} |"
+        )
     lines += ["", "## Reading", "", reading, ""]
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text("\n".join(lines), encoding="utf-8")
@@ -219,9 +242,13 @@ async def run(args) -> None:
     todo = [(a, m) for a in in_scope for m in METRICS if (a["id"], m) not in done]
     if args.smoke:
         todo = [(in_scope[0], m) for m in METRICS]
-    print(f"{len(in_scope)} in-scope answers x {len(METRICS)} metrics | already scored {len(done)} | to score {len(todo)}")
+    print(
+        f"{len(in_scope)} in-scope answers x {len(METRICS)} metrics | already scored {len(done)} | to score {len(todo)}"
+    )
 
-    judge_name = os.getenv("JUDGE_PROVIDER", "nvidia") + ":" + os.getenv("JUDGE_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b")
+    judge_name = (
+        os.getenv("JUDGE_PROVIDER", "nvidia") + ":" + os.getenv("JUDGE_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b")
+    )
     if todo:
         llm, judge_name = make_judge()
         print(f"Judge: {judge_name} | loading BGE-M3 for answer relevancy...")
@@ -239,14 +266,27 @@ async def run(args) -> None:
                     errors += 1
                 secs = time.perf_counter() - t0
                 if value is not None:
-                    if (row["id"], m) not in done:            # --smoke may re-score a saved pair
-                        f.write(json.dumps({"id": row["id"], "metric": m, "value": value, "judge": judge_name,
-                                            "seconds": round(secs, 1)}) + "\n")
+                    if (row["id"], m) not in done:  # --smoke may re-score a saved pair
+                        f.write(
+                            json.dumps(
+                                {
+                                    "id": row["id"],
+                                    "metric": m,
+                                    "value": value,
+                                    "judge": judge_name,
+                                    "seconds": round(secs, 1),
+                                }
+                            )
+                            + "\n"
+                        )
                         f.flush()
                     done[(row["id"], m)] = value
-                print(f"[{k}/{len(todo)}] {row['id']:<4} {m:<17} "
-                      + (f"{value:.2f}" if value is not None else "ERROR") + f"  ({secs:.0f}s)"
-                      + (f"\n      {err}" if err else ""))
+                print(
+                    f"[{k}/{len(todo)}] {row['id']:<4} {m:<17} "
+                    + (f"{value:.2f}" if value is not None else "ERROR")
+                    + f"  ({secs:.0f}s)"
+                    + (f"\n      {err}" if err else "")
+                )
                 if errors >= 3 and not args.smoke:
                     print(" -> 3 errors: stopping. Fix the cause (see message), then rerun to resume.")
                     break
@@ -254,7 +294,7 @@ async def run(args) -> None:
     write_report(answers, done, judge_name)
     print(f"\nReport: {REPORT.relative_to(ROOT)}")
     for m in METRICS:
-        vals = [done[(a['id'], m)] for a in in_scope if (a['id'], m) in done and not math.isnan(done[(a['id'], m)])]
+        vals = [done[(a["id"], m)] for a in in_scope if (a["id"], m) in done and not math.isnan(done[(a["id"], m)])]
         if vals:
             print(f"  {m:<17} mean {mean(vals):.2f}  (n={len(vals)})")
 
