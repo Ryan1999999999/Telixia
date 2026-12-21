@@ -6,7 +6,8 @@ cited chunks, LLM usage) is saved to PostgreSQL in a background task: the client
 "done" event immediately, the database write never delays the HTTP response.
 
 S5: each source gets a 0..1 `confidence`, status events carry a `step`, the "done" event carries
-`total_latency_ms` and the LLM token `usage` (used by the frontend for tokens/s).
+`total_latency_ms` and the LLM token `usage` (used by the frontend for tokens/s). For a cached
+answer, `usage` and `timings` are those of the original run, so the frontend can still show them.
 """
 
 from __future__ import annotations
@@ -78,10 +79,10 @@ async def chat_events(req: QueryRequest) -> AsyncGenerator[BaseModel, None]:
         elif kind == "done":
             timings = {k: v for k, v in (ev.get("timings") or {}).items() if k in TimingsDTO.model_fields}
             latency = round((time.perf_counter() - t0) * 1000, 1)
+            # For a cached answer, usage and timings describe the ORIGINAL run (flag `cached`).
             raw_usage = ev.get("usage") or {}
-            usage = None if ev["cached"] or not raw_usage else UsageDTO(
-                prompt_tokens=raw_usage.get("prompt_tokens"),
-                completion_tokens=raw_usage.get("completion_tokens"))
+            usage = UsageDTO(prompt_tokens=raw_usage.get("prompt_tokens"),
+                             completion_tokens=raw_usage.get("completion_tokens")) if raw_usage else None
             done = DoneEvent(
                 session_id=req.session_id, message_id=message_id, answer=ev["answer"],
                 sources=[_citation(c) for c in ev["sources"]], check=CheckDTO(**ev["check"]),

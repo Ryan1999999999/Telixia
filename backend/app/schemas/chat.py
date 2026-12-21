@@ -134,7 +134,7 @@ class DoneEvent(BaseModel):
     cached: bool
     latency_ms: float = Field(..., ge=0, description="Server time from request to last token")
     total_latency_ms: float = Field(..., ge=0, description="Same as latency_ms (name used by the frontend)")
-    usage: UsageDTO | None = Field(None, description="LLM token counts (null for cached answers)")
+    usage: UsageDTO | None = Field(None, description="LLM token counts (original run if cached)")
     ttft_ms: float | None = Field(None, description="Server time from request to first token")
     timings: TimingsDTO
 
