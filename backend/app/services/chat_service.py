@@ -4,12 +4,16 @@ chat_events(request) turns the engine's events into Pydantic DTOs (StatusEvent, 
 TokenEvent, DoneEvent, ErrorEvent). When the answer is complete, the exchange (question, answer,
 cited chunks, LLM usage) is saved to PostgreSQL in a background task: the client receives the
 "done" event immediately, the database write never delays the HTTP response.
+
+S5: each source gets a 0..1 `confidence`, status events carry a `step`, the "done" event carries
+`total_latency_ms` and the LLM token `usage` (used by the frontend for tokens/s).
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 import uuid
 from datetime import datetime, timezone
@@ -22,10 +26,25 @@ from telixia.services.rag_engine import query_rag
 from ..core.database import AsyncSessionLocal
 from ..models.chat import ChatMessage, ChatSession, CitedChunk, LlmCall
 from ..schemas.chat import (CheckDTO, CitationDTO, DoneEvent, ErrorEvent, QueryRequest, SourcesEvent,
-                            StatusEvent, TimingsDTO, TokenEvent)
+                            StatusEvent, TimingsDTO, TokenEvent, UsageDTO)
 
 logger = logging.getLogger("telixia.api")
 _background: set[asyncio.Task] = set()        # keeps a reference so tasks are not garbage-collected
+
+# Confidence = sigmoid((score - CENTER) / SCALE). The mmarco reranker returns raw logits (~0..11):
+# a plain sigmoid would give ~1.0 for almost everything. Starting values, to check on the golden set.
+CONF_CENTER = 6.0
+CONF_SCALE = 1.5
+
+
+def _confidence(score: float | None) -> float | None:
+    if score is None:
+        return None
+    return round(1 / (1 + math.exp(-(score - CONF_CENTER) / CONF_SCALE)), 3)
+
+
+def _citation(c: dict) -> CitationDTO:
+    return CitationDTO(**{**c, "confidence": _confidence(c.get("rerank_score"))})
 
 
 def _where(req: QueryRequest) -> dict | None:
@@ -44,9 +63,10 @@ async def chat_events(req: QueryRequest) -> AsyncGenerator[BaseModel, None]:
     async for ev in query_rag(req.prompt, top_k=req.top_k, where=_where(req)):
         kind = ev["type"]
         if kind == "status":
-            yield StatusEvent(message=ev["message"])
+            yield StatusEvent(step="retrieval", message=ev["message"])
         elif kind == "sources":
-            yield SourcesEvent(chunks=[CitationDTO(**c) for c in ev["chunks"]])
+            yield SourcesEvent(citations=[_citation(c) for c in ev["chunks"]])
+            yield StatusEvent(step="generation", message="Rédaction de la réponse...")
         elif kind == "token":
             if first_token_ms is None:
                 first_token_ms = (time.perf_counter() - t0) * 1000
@@ -57,10 +77,15 @@ async def chat_events(req: QueryRequest) -> AsyncGenerator[BaseModel, None]:
             return
         elif kind == "done":
             timings = {k: v for k, v in (ev.get("timings") or {}).items() if k in TimingsDTO.model_fields}
+            latency = round((time.perf_counter() - t0) * 1000, 1)
+            raw_usage = ev.get("usage") or {}
+            usage = None if ev["cached"] or not raw_usage else UsageDTO(
+                prompt_tokens=raw_usage.get("prompt_tokens"),
+                completion_tokens=raw_usage.get("completion_tokens"))
             done = DoneEvent(
                 session_id=req.session_id, message_id=message_id, answer=ev["answer"],
-                sources=[CitationDTO(**c) for c in ev["sources"]], check=CheckDTO(**ev["check"]),
-                cached=ev["cached"], latency_ms=round((time.perf_counter() - t0) * 1000, 1),
+                sources=[_citation(c) for c in ev["sources"]], check=CheckDTO(**ev["check"]),
+                cached=ev["cached"], latency_ms=latency, total_latency_ms=latency, usage=usage,
                 ttft_ms=round(first_token_ms, 1) if first_token_ms is not None else None,
                 timings=TimingsDTO(**timings))
             task = asyncio.create_task(save_exchange(req, done, ev, started))

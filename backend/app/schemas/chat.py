@@ -4,6 +4,12 @@ Input:   QueryRequest            (bad input -> automatic HTTP 422)
 Output:  QueryResponse           (POST /api/v1/chat/sync)
          StreamEvent             (POST /api/v1/chat/stream, one JSON object per SSE "data:" line)
          HealthCheckResponse, HistoryPage, ErrorResponse
+
+S5 changes (frontend contract):
+  - CitationDTO.confidence   relevance 0..1 (calibrated sigmoid of the rerank logit)
+  - StatusEvent.step         pipeline stage: "retrieval" or "generation"
+  - SourcesEvent.citations   (was "chunks")
+  - DoneEvent.total_latency_ms + DoneEvent.usage (LLM token counts)
 """
 
 from __future__ import annotations
@@ -64,7 +70,9 @@ class CitationDTO(BaseModel):
     section: str | None = Field(None, description="Section of the document")
     page: int | None = Field(None, ge=1)
     source_url: str | None = None
-    rerank_score: float | None = Field(None, description="Cross-encoder relevance score (higher = better)")
+    rerank_score: float | None = Field(None, description="Cross-encoder relevance score (raw logit, higher = better)")
+    confidence: float | None = Field(None, ge=0, le=1,
+                                     description="Relevance 0..1: sigmoid of the calibrated rerank score")
     chunk_ids: list[str] = Field(default_factory=list, description="Qdrant point ids of the chunks used")
     snippet: str | None = Field(None, max_length=500, description="Start of the source text")
 
@@ -89,15 +97,22 @@ class TimingsDTO(BaseModel):
     total: float | None = None
 
 
+class UsageDTO(BaseModel):
+    """LLM token counts (completion tokens include Mistral's hidden reasoning tokens)."""
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+
+
 # ------------------------------------------------------------------ SSE events
 class StatusEvent(BaseModel):
     type: Literal["status"] = "status"
+    step: Literal["retrieval", "generation"] | None = Field(None, description="Pipeline stage")
     message: str = Field(..., examples=["Recherche dans les documents Orange..."])
 
 
 class SourcesEvent(BaseModel):
     type: Literal["sources"] = "sources"
-    chunks: list[CitationDTO]
+    citations: list[CitationDTO]
 
 
 class TokenEvent(BaseModel):
@@ -114,6 +129,8 @@ class DoneEvent(BaseModel):
     check: CheckDTO
     cached: bool
     latency_ms: float = Field(..., ge=0, description="Server time from request to last token")
+    total_latency_ms: float = Field(..., ge=0, description="Same as latency_ms (name used by the frontend)")
+    usage: UsageDTO | None = Field(None, description="LLM token counts (null for cached answers)")
     ttft_ms: float | None = Field(None, description="Server time from request to first token")
     timings: TimingsDTO
 

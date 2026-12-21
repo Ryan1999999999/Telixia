@@ -18,12 +18,12 @@ def fake_events(fail: bool = False):
         if fail:
             yield ErrorEvent(message="RuntimeError: 429 quota")
             return
-        yield SourcesEvent(chunks=[SOURCE])
+        yield SourcesEvent(citations=[SOURCE])
         for piece in ("Non, ", "24 mois [1]."):
             yield TokenEvent(content=piece)
         yield DoneEvent(session_id=req.session_id, message_id="m-1", answer="Non, 24 mois [1].",
                         sources=[SOURCE], check=CheckDTO(status="ok", cited=[1]), cached=False,
-                        latency_ms=12.0, ttft_ms=5.0, timings=TimingsDTO(encode=1.0))
+                        latency_ms=12.0, total_latency_ms=12.0, ttft_ms=5.0, timings=TimingsDTO(encode=1.0))
     return chat_events
 
 
