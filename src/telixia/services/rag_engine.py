@@ -21,7 +21,9 @@ Design:
     is released by the worker when it really finishes, so a cancelled request never overlaps the next;
   * cancellation: if the client disconnects, the worker stops at the next token (backpressure);
   * optional cache (RAG_CACHE=1): a verified answer (citations OK or correct refusal) to the same
-    question with the same settings is replayed instantly, flagged "cached": true.
+    question with the same settings is replayed instantly, flagged "cached": true;
+  * each source carries its full section text ("text", control characters removed) for the
+    frontend's source drawer, plus a 300-character "snippet" (session 5).
 
 Command line:
     python -m telixia.services.rag_engine "Quelle est la duree d'engagement de la Livebox Fibre ?"
@@ -32,6 +34,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -53,14 +56,19 @@ def _normalize(question: str) -> str:
     return " ".join(question.casefold().split()).rstrip(" ?!.")
 
 
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")      # PDF leftovers such as \u0007 (bullets)
+
+
 def _public_source(s: dict, cited: list[int]) -> dict:
-    """Source as sent to clients: metadata + short snippet (not the full section text)."""
-    text = " ".join((s.get("text") or "").split())
+    """Source as sent to clients: metadata, a short snippet and the full section text (for the drawer)."""
+    text = " ".join(_CONTROL.sub(" ", s.get("text") or "").split())
     return {"n": s.get("n"), "cited": s.get("n") in cited, "doc_id": s.get("doc_id"),
+            "parent_id": s.get("parent_id"),
             "title": s.get("title"), "section": s.get("section"), "page": s.get("page"),
             "source_url": s.get("source_url"), "rerank_score": s.get("rerank_score"),
             "chunk_ids": [str(c) for c in s.get("chunk_ids", [])],
-            "snippet": text[:SNIPPET_CHARS] or None}
+            "snippet": text[:SNIPPET_CHARS] or None,
+            "text": text or None}
 
 
 def _usage_dict(usage) -> dict | None:

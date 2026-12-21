@@ -10,11 +10,13 @@ S5 changes (frontend contract):
   - StatusEvent.step         pipeline stage: "retrieval" or "generation"
   - SourcesEvent.citations   (was "chunks")
   - DoneEvent.total_latency_ms + DoneEvent.usage (LLM token counts)
+  - CitationDTO.text + parent_id  full section text shown in the source drawer
+  - DocumentInfo              provenance of a PDF (GET /api/v1/documents/{doc_id})
 """
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Annotated, Literal, Union
 from uuid import uuid4
 
@@ -66,6 +68,7 @@ class CitationDTO(BaseModel):
     n: int = Field(..., ge=1, description="Number used in the answer: [n]")
     cited: bool = Field(..., description="True if the answer cites [n]")
     doc_id: str | None = None
+    parent_id: str | None = Field(None, description="Section (parent chunk) the text comes from")
     title: str | None = Field(None, description="Document title, e.g. '(RC) Forfait 500 Go 5G+'")
     section: str | None = Field(None, description="Section of the document")
     page: int | None = Field(None, ge=1)
@@ -75,6 +78,7 @@ class CitationDTO(BaseModel):
                                      description="Relevance 0..1: sigmoid of the calibrated rerank score")
     chunk_ids: list[str] = Field(default_factory=list, description="Qdrant point ids of the chunks used")
     snippet: str | None = Field(None, max_length=500, description="Start of the source text")
+    text: str | None = Field(None, description="Full section text given to the LLM (shown in the drawer)")
 
 
 class CheckDTO(BaseModel):
@@ -184,6 +188,18 @@ class HistoryPage(BaseModel):
     total: int = Field(..., ge=0)
     limit: int
     offset: int
+
+
+class DocumentInfo(BaseModel):
+    """Provenance of a source PDF, read from docs.documents."""
+    doc_id: str
+    title: str
+    doc_type: str | None = None
+    source_url: str | None = None
+    publication_date: date | None = None
+    n_pages: int | None = None
+    sha256: str | None = Field(None, description="SHA-256 fingerprint of the PDF file")
+    ingested_at: datetime | None = Field(None, description="When the PDF was ingested")
 
 
 class ErrorResponse(BaseModel):
