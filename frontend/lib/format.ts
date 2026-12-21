@@ -3,7 +3,7 @@
  * KPI computations and the [n] -> clickable pill transformation.
  */
 
-import type { Citation, DoneEvent } from "@/lib/types";
+import type { Citation, DoneEvent, Reasoning } from "@/lib/types";
 
 // Thresholds from the S5 slides: green > 0.85, amber 0.70..0.85, red < 0.70.
 export const CONF_GREEN = 0.85;
@@ -18,11 +18,35 @@ export function confidenceLevel(c: number | null | undefined): ConfidenceLevel {
   return "low";
 }
 
-export const LEVEL_STYLES: Record<ConfidenceLevel, { pill: string; bar: string; text: string; label: string }> = {
-  high: { pill: "bg-emerald-100 text-emerald-800 border-emerald-300", bar: "bg-emerald-500", text: "text-emerald-700", label: "Élevée" },
-  medium: { pill: "bg-amber-100 text-amber-800 border-amber-300", bar: "bg-amber-500", text: "text-amber-700", label: "Moyenne" },
-  low: { pill: "bg-red-100 text-red-800 border-red-300", bar: "bg-red-500", text: "text-red-700", label: "Faible" },
-  unknown: { pill: "bg-slate-100 text-slate-700 border-slate-300", bar: "bg-slate-400", text: "text-slate-600", label: "Inconnue" },
+export const LEVEL_STYLES: Record<ConfidenceLevel, { pill: string; bar: string; text: string; dot: string; label: string }> = {
+  high: {
+    pill: "bg-success/10 text-success border-success/25",
+    bar: "bg-success",
+    text: "text-success",
+    dot: "bg-success",
+    label: "Élevée",
+  },
+  medium: {
+    pill: "bg-warning/10 text-warning border-warning/30",
+    bar: "bg-warning",
+    text: "text-warning",
+    dot: "bg-warning",
+    label: "Moyenne",
+  },
+  low: {
+    pill: "bg-danger/10 text-danger border-danger/25",
+    bar: "bg-danger",
+    text: "text-danger",
+    dot: "bg-danger",
+    label: "Faible",
+  },
+  unknown: {
+    pill: "bg-surface-2 text-muted border-line",
+    bar: "bg-muted",
+    text: "text-muted",
+    dot: "bg-muted",
+    label: "Inconnue",
+  },
 };
 
 /** 48218.3 -> "48.2 s", 324 -> "0.32 s", null -> "—" */
@@ -76,4 +100,20 @@ export function fmtDate(iso: string | null | undefined, withTime = false): strin
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return withTime ? d.toLocaleString("fr-FR") : d.toLocaleDateString("fr-FR");
+}
+
+/** Human label for the reasoning level chosen by the engine. */
+export function reasoningLabel(r: Reasoning | null | undefined): { title: string; detail: string; deep: boolean } | null {
+  if (!r) return null;
+  const deep = r.level !== "none" && r.level !== "default" && r.level !== "";
+  switch (r.reason) {
+    case "fast":
+      return { title: "Rapide", detail: "question factuelle, sans raisonnement caché", deep };
+    case "question":
+      return { title: "Approfondi", detail: "question de comparaison ou de synthèse", deep };
+    case "escalated":
+      return { title: "Approfondi", detail: "relancé après un refus en mode rapide", deep };
+    default:
+      return { title: deep ? "Approfondi" : "Rapide", detail: `niveau fixe (${r.level})`, deep };
+  }
 }

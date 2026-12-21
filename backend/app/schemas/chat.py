@@ -12,6 +12,7 @@ S5 changes (frontend contract):
   - DoneEvent.total_latency_ms + DoneEvent.usage (LLM token counts)
   - CitationDTO.text + parent_id  full section text shown in the source drawer
   - DocumentInfo              provenance of a PDF (GET /api/v1/documents/{doc_id})
+  - DoneEvent.reasoning       reasoning level used by the LLM (adaptive routing) and why
 """
 
 from __future__ import annotations
@@ -107,6 +108,14 @@ class UsageDTO(BaseModel):
     completion_tokens: int | None = None
 
 
+class ReasoningDTO(BaseModel):
+    """Hidden-reasoning level used for this answer (adaptive routing in the RAG engine)."""
+    level: str = Field(..., examples=["none", "low"])
+    reason: Literal["fast", "question", "escalated", "fixed"] = Field(
+        ..., description="fast = simple question; question = comparison/synthesis question; "
+                         "escalated = fast answer refused, asked again with reasoning; fixed = routing off")
+
+
 # ------------------------------------------------------------------ SSE events
 class StatusEvent(BaseModel):
     type: Literal["status"] = "status"
@@ -135,6 +144,7 @@ class DoneEvent(BaseModel):
     latency_ms: float = Field(..., ge=0, description="Server time from request to last token")
     total_latency_ms: float = Field(..., ge=0, description="Same as latency_ms (name used by the frontend)")
     usage: UsageDTO | None = Field(None, description="LLM token counts (original run if cached)")
+    reasoning: ReasoningDTO | None = Field(None, description="Reasoning level used (null for old cached answers)")
     ttft_ms: float | None = Field(None, description="Server time from request to first token")
     timings: TimingsDTO
 

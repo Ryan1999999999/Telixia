@@ -8,6 +8,7 @@ cited chunks, LLM usage) is saved to PostgreSQL in a background task: the client
 S5: each source gets a 0..1 `confidence`, status events carry a `step`, the "done" event carries
 `total_latency_ms` and the LLM token `usage` (used by the frontend for tokens/s). For a cached
 answer, `usage` and `timings` are those of the original run, so the frontend can still show them.
+`reasoning` tells which hidden-reasoning level the engine chose (adaptive routing) and why.
 """
 
 from __future__ import annotations
@@ -26,8 +27,8 @@ from telixia.services.rag_engine import query_rag
 
 from ..core.database import AsyncSessionLocal
 from ..models.chat import ChatMessage, ChatSession, CitedChunk, LlmCall
-from ..schemas.chat import (CheckDTO, CitationDTO, DoneEvent, ErrorEvent, QueryRequest, SourcesEvent,
-                            StatusEvent, TimingsDTO, TokenEvent, UsageDTO)
+from ..schemas.chat import (CheckDTO, CitationDTO, DoneEvent, ErrorEvent, QueryRequest, ReasoningDTO,
+                            SourcesEvent, StatusEvent, TimingsDTO, TokenEvent, UsageDTO)
 
 logger = logging.getLogger("telixia.api")
 _background: set[asyncio.Task] = set()        # keeps a reference so tasks are not garbage-collected
@@ -60,12 +61,15 @@ async def chat_events(req: QueryRequest) -> AsyncGenerator[BaseModel, None]:
     t0 = time.perf_counter()
     first_token_ms: float | None = None
     message_id = str(uuid.uuid4())
+    sources_sent = False
 
     async for ev in query_rag(req.prompt, top_k=req.top_k, where=_where(req)):
         kind = ev["type"]
         if kind == "status":
-            yield StatusEvent(step="retrieval", message=ev["message"])
+            # before the sources: search; after them: generation (e.g. "Analyse approfondie...")
+            yield StatusEvent(step="generation" if sources_sent else "retrieval", message=ev["message"])
         elif kind == "sources":
+            sources_sent = True
             yield SourcesEvent(citations=[_citation(c) for c in ev["chunks"]])
             yield StatusEvent(step="generation", message="Rédaction de la réponse...")
         elif kind == "token":
@@ -87,6 +91,7 @@ async def chat_events(req: QueryRequest) -> AsyncGenerator[BaseModel, None]:
                 session_id=req.session_id, message_id=message_id, answer=ev["answer"],
                 sources=[_citation(c) for c in ev["sources"]], check=CheckDTO(**ev["check"]),
                 cached=ev["cached"], latency_ms=latency, total_latency_ms=latency, usage=usage,
+                reasoning=ReasoningDTO(**ev["reasoning"]) if ev.get("reasoning") else None,
                 ttft_ms=round(first_token_ms, 1) if first_token_ms is not None else None,
                 timings=TimingsDTO(**timings))
             task = asyncio.create_task(save_exchange(req, done, ev, started))

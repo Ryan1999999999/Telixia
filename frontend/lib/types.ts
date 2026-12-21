@@ -58,6 +58,11 @@ export interface Timings {
   total?: number | null;
 }
 
+export interface Reasoning {
+  level: string;                                        // "none", "low"...
+  reason: "fast" | "question" | "escalated" | "fixed";  // why the engine chose this level
+}
+
 export interface Usage {
   prompt_tokens: number | null;
   completion_tokens: number | null; // includes the model's hidden reasoning tokens
@@ -91,6 +96,7 @@ export interface DoneEvent {
   latency_ms: number;
   total_latency_ms: number;
   usage: Usage | null;         // for a cached answer: usage of the ORIGINAL run
+  reasoning?: Reasoning | null; // adaptive reasoning level (absent in old cached answers)
   ttft_ms: number | null;      // server: request -> first token
   timings: Timings;            // for a cached answer: timings of the ORIGINAL run
 }
