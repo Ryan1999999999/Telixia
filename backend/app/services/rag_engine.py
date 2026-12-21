@@ -1,4 +1,4 @@
-"""Session 3 deliverable path (app/services/rag_engine.py).
+﻿"""Session 3 deliverable path (app/services/rag_engine.py).
 
 The engine itself lives in src/telixia/services/rag_engine.py; this module re-exports it.
 """

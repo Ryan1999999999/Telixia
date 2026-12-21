@@ -4,11 +4,20 @@ Input:   QueryRequest            (bad input -> automatic HTTP 422)
 Output:  QueryResponse           (POST /api/v1/chat/sync)
          StreamEvent             (POST /api/v1/chat/stream, one JSON object per SSE "data:" line)
          HealthCheckResponse, HistoryPage, ErrorResponse
+
+S5 changes (frontend contract):
+  - CitationDTO.confidence   relevance 0..1 (calibrated sigmoid of the rerank logit)
+  - StatusEvent.step         pipeline stage: "retrieval" or "generation"
+  - SourcesEvent.citations   (was "chunks")
+  - DoneEvent.total_latency_ms + DoneEvent.usage (LLM token counts)
+  - CitationDTO.text + parent_id  full section text shown in the source drawer
+  - DocumentInfo              provenance of a PDF (GET /api/v1/documents/{doc_id})
+  - DoneEvent.reasoning       reasoning level used by the LLM (adaptive routing) and why
 """
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Annotated, Literal, Union
 from uuid import uuid4
 
@@ -60,13 +69,17 @@ class CitationDTO(BaseModel):
     n: int = Field(..., ge=1, description="Number used in the answer: [n]")
     cited: bool = Field(..., description="True if the answer cites [n]")
     doc_id: str | None = None
+    parent_id: str | None = Field(None, description="Section (parent chunk) the text comes from")
     title: str | None = Field(None, description="Document title, e.g. '(RC) Forfait 500 Go 5G+'")
     section: str | None = Field(None, description="Section of the document")
     page: int | None = Field(None, ge=1)
     source_url: str | None = None
-    rerank_score: float | None = Field(None, description="Cross-encoder relevance score (higher = better)")
+    rerank_score: float | None = Field(None, description="Cross-encoder relevance score (raw logit, higher = better)")
+    confidence: float | None = Field(None, ge=0, le=1,
+                                     description="Relevance 0..1: sigmoid of the calibrated rerank score")
     chunk_ids: list[str] = Field(default_factory=list, description="Qdrant point ids of the chunks used")
     snippet: str | None = Field(None, max_length=500, description="Start of the source text")
+    text: str | None = Field(None, description="Full section text given to the LLM (shown in the drawer)")
 
 
 class CheckDTO(BaseModel):
@@ -89,15 +102,30 @@ class TimingsDTO(BaseModel):
     total: float | None = None
 
 
+class UsageDTO(BaseModel):
+    """LLM token counts (completion tokens include Mistral's hidden reasoning tokens)."""
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+
+
+class ReasoningDTO(BaseModel):
+    """Hidden-reasoning level used for this answer (adaptive routing in the RAG engine)."""
+    level: str = Field(..., examples=["none", "low"])
+    reason: Literal["fast", "question", "escalated", "fixed"] = Field(
+        ..., description="fast = simple question; question = comparison/synthesis question; "
+                         "escalated = fast answer refused, asked again with reasoning; fixed = routing off")
+
+
 # ------------------------------------------------------------------ SSE events
 class StatusEvent(BaseModel):
     type: Literal["status"] = "status"
+    step: Literal["retrieval", "generation"] | None = Field(None, description="Pipeline stage")
     message: str = Field(..., examples=["Recherche dans les documents Orange..."])
 
 
 class SourcesEvent(BaseModel):
     type: Literal["sources"] = "sources"
-    chunks: list[CitationDTO]
+    citations: list[CitationDTO]
 
 
 class TokenEvent(BaseModel):
@@ -114,6 +142,9 @@ class DoneEvent(BaseModel):
     check: CheckDTO
     cached: bool
     latency_ms: float = Field(..., ge=0, description="Server time from request to last token")
+    total_latency_ms: float = Field(..., ge=0, description="Same as latency_ms (name used by the frontend)")
+    usage: UsageDTO | None = Field(None, description="LLM token counts (original run if cached)")
+    reasoning: ReasoningDTO | None = Field(None, description="Reasoning level used (null for old cached answers)")
     ttft_ms: float | None = Field(None, description="Server time from request to first token")
     timings: TimingsDTO
 
@@ -167,6 +198,18 @@ class HistoryPage(BaseModel):
     total: int = Field(..., ge=0)
     limit: int
     offset: int
+
+
+class DocumentInfo(BaseModel):
+    """Provenance of a source PDF, read from docs.documents."""
+    doc_id: str
+    title: str
+    doc_type: str | None = None
+    source_url: str | None = None
+    publication_date: date | None = None
+    n_pages: int | None = None
+    sha256: str | None = Field(None, description="SHA-256 fingerprint of the PDF file")
+    ingested_at: datetime | None = Field(None, description="When the PDF was ingested")
 
 
 class ErrorResponse(BaseModel):

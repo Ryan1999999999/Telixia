@@ -25,7 +25,7 @@ from pydantic import TypeAdapter
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import API_VERSION, get_api_settings   # first: puts src/ on the path, loads .env
-from app.api import chat, health, history
+from app.api import chat, documents, health, history
 from app.core.database import engine, init_db
 from app.schemas.chat import ErrorResponse, StreamEvent
 from app.services.chat_service import wait_for_pending_saves
@@ -133,6 +133,7 @@ async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
 app.include_router(health.router)
 app.include_router(chat.router)
 app.include_router(history.router)
+app.include_router(documents.router)
 
 
 # ------------------------------------------------------------------ OpenAPI: document the SSE events
