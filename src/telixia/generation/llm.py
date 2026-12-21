@@ -99,7 +99,7 @@ class LLMClient:
             try:
                 from mistralai.client import Mistral  # SDK v2+
             except ImportError:
-                from mistralai import Mistral  # type: ignore[attr-defined, no-redef]  # SDK v1
+                from mistralai import Mistral  # type: ignore[attr-defined, no-redef, unused-ignore]  # SDK v1
             self._client = Mistral(api_key=key)
         elif self.provider in OPENAI_COMPATIBLE:
             key_name, base_url = OPENAI_COMPATIBLE[self.provider]
