@@ -19,8 +19,9 @@ class EmbeddingCache:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path)
-        self.db.execute("CREATE TABLE IF NOT EXISTS emb (key TEXT PRIMARY KEY, dense BLOB, "
-                        "sparse_idx TEXT, sparse_val TEXT)")
+        self.db.execute(
+            "CREATE TABLE IF NOT EXISTS emb (key TEXT PRIMARY KEY, dense BLOB, sparse_idx TEXT, sparse_val TEXT)"
+        )
 
     @staticmethod
     def key(text: str) -> str:
@@ -28,8 +29,9 @@ class EmbeddingCache:
 
     def get(self, text: str):
         """(dense, sparse_indices, sparse_values) or None."""
-        row = self.db.execute("SELECT dense, sparse_idx, sparse_val FROM emb WHERE key = ?",
-                              (self.key(text),)).fetchone()
+        row = self.db.execute(
+            "SELECT dense, sparse_idx, sparse_val FROM emb WHERE key = ?", (self.key(text),)
+        ).fetchone()
         if not row:
             return None
         dense = array("f")
@@ -40,8 +42,8 @@ class EmbeddingCache:
         """items: iterable of (text, dense, sparse_indices, sparse_values)."""
         self.db.executemany(
             "INSERT OR REPLACE INTO emb VALUES (?, ?, ?, ?)",
-            [(self.key(t), array("f", d).tobytes(), json.dumps(list(i)), json.dumps(list(v)))
-             for t, d, i, v in items])
+            [(self.key(t), array("f", d).tobytes(), json.dumps(list(i)), json.dumps(list(v))) for t, d, i, v in items],
+        )
         self.db.commit()
 
     def size(self) -> int:
@@ -59,8 +61,7 @@ def seed_from_qdrant(client, cache: EmbeddingCache, collection: str) -> int:
         return 0
     added, offset = 0, None
     while True:
-        points, offset = client.scroll(collection, limit=256, offset=offset,
-                                       with_payload=True, with_vectors=True)
+        points, offset = client.scroll(collection, limit=256, offset=offset, with_payload=True, with_vectors=True)
         items = []
         for p in points:
             vec = p.vector or {}

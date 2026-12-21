@@ -18,7 +18,7 @@ S5 changes (frontend contract):
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
-from typing import Annotated, Literal, Union
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -34,6 +34,7 @@ def _now() -> datetime:
 # ------------------------------------------------------------------ input
 class QueryFilters(BaseModel):
     """Optional metadata filters applied to the vector search (Qdrant payload)."""
+
     model_config = ConfigDict(extra="forbid")
 
     doc_type: DocType | None = Field(None, description="Only search one document family (RC, CGV, TARIFS...)")
@@ -42,13 +43,28 @@ class QueryFilters(BaseModel):
 
 class QueryRequest(BaseModel):
     """A question sent to Telixia."""
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid", json_schema_extra={
-        "examples": [{"prompt": "Le forfait 500 Go 5G+ est-il disponible sans engagement ?",
-                      "session_id": "demo-session-1", "top_k": 5}]})
 
-    session_id: str = Field(default_factory=lambda: str(uuid4()), min_length=1, max_length=64,
-                            pattern=r"^[A-Za-z0-9_\-]+$",
-                            description="Conversation id (letters, digits, - and _). Generated if absent.")
+    model_config = ConfigDict(
+        str_strip_whitespace=True,
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {
+                    "prompt": "Le forfait 500 Go 5G+ est-il disponible sans engagement ?",
+                    "session_id": "demo-session-1",
+                    "top_k": 5,
+                }
+            ]
+        },
+    )
+
+    session_id: str = Field(
+        default_factory=lambda: str(uuid4()),
+        min_length=1,
+        max_length=64,
+        pattern=r"^[A-Za-z0-9_\-]+$",
+        description="Conversation id (letters, digits, - and _). Generated if absent.",
+    )
     prompt: str = Field(..., min_length=3, max_length=2000, description="The user question (FR or EN)")
     top_k: int = Field(5, ge=1, le=10, description="Number of reranked sources given to the LLM")
     filters: QueryFilters | None = Field(None, description="Optional metadata filters")
@@ -64,6 +80,7 @@ class QueryRequest(BaseModel):
 # ------------------------------------------------------------------ output pieces
 class CitationDTO(BaseModel):
     """A source given to the LLM; `cited` tells whether the answer refers to it as [n]."""
+
     model_config = ConfigDict(frozen=True)
 
     n: int = Field(..., ge=1, description="Number used in the answer: [n]")
@@ -75,8 +92,9 @@ class CitationDTO(BaseModel):
     page: int | None = Field(None, ge=1)
     source_url: str | None = None
     rerank_score: float | None = Field(None, description="Cross-encoder relevance score (raw logit, higher = better)")
-    confidence: float | None = Field(None, ge=0, le=1,
-                                     description="Relevance 0..1: sigmoid of the calibrated rerank score")
+    confidence: float | None = Field(
+        None, ge=0, le=1, description="Relevance 0..1: sigmoid of the calibrated rerank score"
+    )
     chunk_ids: list[str] = Field(default_factory=list, description="Qdrant point ids of the chunks used")
     snippet: str | None = Field(None, max_length=500, description="Start of the source text")
     text: str | None = Field(None, description="Full section text given to the LLM (shown in the drawer)")
@@ -84,6 +102,7 @@ class CitationDTO(BaseModel):
 
 class CheckDTO(BaseModel):
     """Automatic compliance check of the answer (no LLM involved)."""
+
     status: CheckStatus
     cited: list[int] = Field(default_factory=list, description="Source numbers cited in the answer")
     invalid: list[int] = Field(default_factory=list, description="Cited numbers that do not exist")
@@ -91,6 +110,7 @@ class CheckDTO(BaseModel):
 
 class TimingsDTO(BaseModel):
     """Latency of each pipeline stage, in milliseconds (absent stages are null)."""
+
     encode: float | None = None
     dense: float | None = None
     bm25: float | None = None
@@ -104,16 +124,20 @@ class TimingsDTO(BaseModel):
 
 class UsageDTO(BaseModel):
     """LLM token counts (completion tokens include Mistral's hidden reasoning tokens)."""
+
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
 
 
 class ReasoningDTO(BaseModel):
     """Hidden-reasoning level used for this answer (adaptive routing in the RAG engine)."""
+
     level: str = Field(..., examples=["none", "low"])
     reason: Literal["fast", "question", "escalated", "fixed"] = Field(
-        ..., description="fast = simple question; question = comparison/synthesis question; "
-                         "escalated = fast answer refused, asked again with reasoning; fixed = routing off")
+        ...,
+        description="fast = simple question; question = comparison/synthesis question; "
+        "escalated = fast answer refused, asked again with reasoning; fixed = routing off",
+    )
 
 
 # ------------------------------------------------------------------ SSE events
@@ -154,13 +178,13 @@ class ErrorEvent(BaseModel):
     message: str
 
 
-StreamEvent = Annotated[Union[StatusEvent, SourcesEvent, TokenEvent, DoneEvent, ErrorEvent],
-                        Field(discriminator="type")]
+StreamEvent = Annotated[StatusEvent | SourcesEvent | TokenEvent | DoneEvent | ErrorEvent, Field(discriminator="type")]
 
 
 # ------------------------------------------------------------------ endpoint responses
 class QueryResponse(BaseModel):
     """Full answer of POST /api/v1/chat/sync."""
+
     session_id: str
     message_id: str | None
     query: str
@@ -202,6 +226,7 @@ class HistoryPage(BaseModel):
 
 class DocumentInfo(BaseModel):
     """Provenance of a source PDF, read from docs.documents."""
+
     doc_id: str
     title: str
     doc_type: str | None = None
@@ -214,6 +239,7 @@ class DocumentInfo(BaseModel):
 
 class ErrorResponse(BaseModel):
     """Normalised error body (never a Python traceback)."""
+
     error: str = Field(..., examples=["validation_error"])
     message: str
     details: list[dict] | None = None

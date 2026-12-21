@@ -22,7 +22,7 @@ import time
 import warnings
 from pathlib import Path
 
-os.environ.setdefault("TQDM_DISABLE", "1")             # hide FlagEmbedding progress bars
+os.environ.setdefault("TQDM_DISABLE", "1")  # hide FlagEmbedding progress bars
 os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
 warnings.filterwarnings("ignore")
 
@@ -38,7 +38,7 @@ from telixia.core.embeddings import Embedder  # noqa: E402
 load_dotenv(ROOT / ".env")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("SearchTest")
-logging.getLogger("httpx").setLevel(logging.WARNING)      # hide one log line per HTTP call
+logging.getLogger("httpx").setLevel(logging.WARNING)  # hide one log line per HTTP call
 
 COLLECTION = os.getenv("QDRANT_COLLECTION_NAME", "telixia_docs")
 
@@ -53,13 +53,16 @@ DEMO = [
 
 def build_filter(doc_type=None, offer_line=None, category=None, chunk_type=None, after=None):
     must = []
-    for field, value in (("doc_type", doc_type), ("offer_line", offer_line),
-                         ("category", category), ("chunk_type", chunk_type)):
+    for field, value in (
+        ("doc_type", doc_type),
+        ("offer_line", offer_line),
+        ("category", category),
+        ("chunk_type", chunk_type),
+    ):
         if value:
             must.append(models.FieldCondition(key=field, match=models.MatchValue(value=value)))
     if after:
-        must.append(models.FieldCondition(key="publication_date",
-                                          range=models.DatetimeRange(gte=after)))
+        must.append(models.FieldCondition(key="publication_date", range=models.DatetimeRange(gte=after)))
     return models.Filter(must=must) if must else None
 
 
@@ -70,11 +73,13 @@ def search(client, embedder, query: str, top_k: int, mode: str, flt):
 
     t0 = time.perf_counter()
     if mode == "dense":
-        res = client.query_points(COLLECTION, query=dense, using="dense",
-                                  query_filter=flt, limit=top_k, with_payload=True)
+        res = client.query_points(
+            COLLECTION, query=dense, using="dense", query_filter=flt, limit=top_k, with_payload=True
+        )
     elif mode == "sparse":
-        res = client.query_points(COLLECTION, query=sparse, using="sparse",
-                                  query_filter=flt, limit=top_k, with_payload=True)
+        res = client.query_points(
+            COLLECTION, query=sparse, using="sparse", query_filter=flt, limit=top_k, with_payload=True
+        )
     else:  # hybrid: dense + sparse candidates fused with Reciprocal Rank Fusion
         res = client.query_points(
             COLLECTION,
@@ -83,7 +88,8 @@ def search(client, embedder, query: str, top_k: int, mode: str, flt):
                 models.Prefetch(query=sparse, using="sparse", filter=flt, limit=50),
             ],
             query=models.FusionQuery(fusion=models.Fusion.RRF),
-            limit=top_k, with_payload=True,
+            limit=top_k,
+            with_payload=True,
         )
     latency_ms = (time.perf_counter() - t0) * 1000
     return res.points, latency_ms
@@ -91,10 +97,12 @@ def search(client, embedder, query: str, top_k: int, mode: str, flt):
 
 def fetch_parent(settings, parent_id: str) -> str | None:
     import pg8000.dbapi as pg
+
     conn = pg.connect(**settings.pg_params())
     cur = conn.cursor()
-    cur.execute("SELECT section, page_start, page_end, content FROM docs.parent_chunks "
-                "WHERE parent_id = %s", (parent_id,))
+    cur.execute(
+        "SELECT section, page_start, page_end, content FROM docs.parent_chunks WHERE parent_id = %s", (parent_id,)
+    )
     row = cur.fetchone()
     conn.close()
     if not row:
@@ -106,16 +114,20 @@ def fetch_parent(settings, parent_id: str) -> str | None:
 def show(query, points, latency_ms, top_k, mode, flt_desc, settings=None, parent=False):
     line = "=" * 88
     print(f"\n{line}\nQUESTION : {query}")
-    print(f"TOP-{top_k} | mode: {mode} | collection: {COLLECTION} | filter: {flt_desc or 'none'}"
-          f" | search: {latency_ms:.0f} ms\n{line}")
+    print(
+        f"TOP-{top_k} | mode: {mode} | collection: {COLLECTION} | filter: {flt_desc or 'none'}"
+        f" | search: {latency_ms:.0f} ms\n{line}"
+    )
     if not points:
         print("No result (filter too strict?)")
     score_name = "RRF" if mode == "hybrid" else ("Cosine" if mode == "dense" else "Sparse")
     for rank, p in enumerate(points, 1):
         pl = p.payload or {}
-        print(f"\n[Rank {rank}] {score_name} {p.score:.4f} | {pl.get('title')} | {pl.get('section')}"
-              f" | p.{pl.get('page')} | {pl.get('doc_type')} | {pl.get('chunk_type')}"
-              f" | {pl.get('publication_date') or 'no date'}")
+        print(
+            f"\n[Rank {rank}] {score_name} {p.score:.4f} | {pl.get('title')} | {pl.get('section')}"
+            f" | p.{pl.get('page')} | {pl.get('doc_type')} | {pl.get('chunk_type')}"
+            f" | {pl.get('publication_date') or 'no date'}"
+        )
         excerpt = " ".join(str(pl.get("text", "")).split())[:300]
         print(textwrap.indent(textwrap.fill(excerpt, 84), "   "))
     if parent and points and settings:
@@ -144,8 +156,7 @@ def main() -> None:
         ap.error("give a question in quotes, or use --demo")
 
     settings = get_settings()
-    client = QdrantClient(url=settings.qdrant_url,
-                          api_key=settings.qdrant_api_key.get_secret_value(), timeout=30)
+    client = QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key.get_secret_value(), timeout=30)
     count = client.count(COLLECTION).count
     logger.info(f"Qdrant {settings.qdrant_url} | collection '{COLLECTION}': {count} points")
 
@@ -156,10 +167,18 @@ def main() -> None:
     if args.demo:
         runs = [(q, f) for q, f in DEMO]
     else:
-        runs = [(" ".join(args.query), {
-            "doc_type": args.doc_type, "offer_line": args.offer_line,
-            "category": args.category, "chunk_type": args.chunk_type, "after": args.after,
-        })]
+        runs = [
+            (
+                " ".join(args.query),
+                {
+                    "doc_type": args.doc_type,
+                    "offer_line": args.offer_line,
+                    "category": args.category,
+                    "chunk_type": args.chunk_type,
+                    "after": args.after,
+                },
+            )
+        ]
 
     for query, filters in runs:
         filters = {k: v for k, v in filters.items() if v}

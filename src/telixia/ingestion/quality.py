@@ -15,14 +15,66 @@ Tables are exempt from rule 3: a price grid naturally has almost no "le/la/de/th
 from __future__ import annotations
 
 FR_EN_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
-FR_EN_CHARS |= set("\u00e0\u00e2\u00e4\u00e7\u00e9\u00e8\u00ea\u00eb\u00ee\u00ef\u00f4\u00f6\u00f9\u00fb\u00fc\u00ff\u0153\u00e6")
-FR_EN_CHARS |= set("\u00c0\u00c2\u00c4\u00c7\u00c9\u00c8\u00ca\u00cb\u00ce\u00cf\u00d4\u00d6\u00d9\u00db\u00dc\u0152\u00c6")
+FR_EN_CHARS |= set(
+    "\u00e0\u00e2\u00e4\u00e7\u00e9\u00e8\u00ea\u00eb\u00ee\u00ef\u00f4\u00f6\u00f9\u00fb\u00fc\u00ff\u0153\u00e6"
+)
+FR_EN_CHARS |= set(
+    "\u00c0\u00c2\u00c4\u00c7\u00c9\u00c8\u00ca\u00cb\u00ce\u00cf\u00d4\u00d6\u00d9\u00db\u00dc\u0152\u00c6"
+)
 LETTERS = FR_EN_CHARS - set("0123456789")
 
-FR_STOP = {"le", "la", "les", "de", "des", "du", "et", "en", "un", "une", "pour", "par", "sur",
-           "au", "aux", "dans", "est", "que", "qui", "ou", "vous", "votre", "avec", "sont", "pas"}
-EN_STOP = {"the", "of", "and", "to", "a", "in", "is", "for", "you", "your", "on", "with", "are",
-           "be", "this", "by", "or", "at", "from", "as", "not", "will", "any"}
+FR_STOP = {
+    "le",
+    "la",
+    "les",
+    "de",
+    "des",
+    "du",
+    "et",
+    "en",
+    "un",
+    "une",
+    "pour",
+    "par",
+    "sur",
+    "au",
+    "aux",
+    "dans",
+    "est",
+    "que",
+    "qui",
+    "ou",
+    "vous",
+    "votre",
+    "avec",
+    "sont",
+    "pas",
+}
+EN_STOP = {
+    "the",
+    "of",
+    "and",
+    "to",
+    "a",
+    "in",
+    "is",
+    "for",
+    "you",
+    "your",
+    "on",
+    "with",
+    "are",
+    "be",
+    "this",
+    "by",
+    "or",
+    "at",
+    "from",
+    "as",
+    "not",
+    "will",
+    "any",
+}
 
 
 def _words(text: str) -> list[str]:

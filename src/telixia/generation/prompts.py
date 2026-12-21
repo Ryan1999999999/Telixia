@@ -30,8 +30,9 @@ Rules:
 
 
 def system_prompt(language: str) -> str:
-    return SYSTEM_PROMPT.format(refusal_fr=REFUSAL_FR, refusal_en=REFUSAL_EN,
-                                language=LANGUAGE_NAMES.get(language, "French"))
+    return SYSTEM_PROMPT.format(
+        refusal_fr=REFUSAL_FR, refusal_en=REFUSAL_EN, language=LANGUAGE_NAMES.get(language, "French")
+    )
 
 
 def user_prompt(question: str, sources: list[dict]) -> str:

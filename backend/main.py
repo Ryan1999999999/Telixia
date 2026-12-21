@@ -24,8 +24,8 @@ from fastapi.responses import JSONResponse
 from pydantic import TypeAdapter
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.core.config import API_VERSION, get_api_settings   # first: puts src/ on the path, loads .env
 from app.api import chat, documents, health, history
+from app.core.config import API_VERSION, get_api_settings  # first: puts src/ on the path, loads .env
 from app.core.database import engine, init_db
 from app.schemas.chat import ErrorResponse, StreamEvent
 from app.services.chat_service import wait_for_pending_saves
@@ -43,12 +43,12 @@ async def lifespan(app: FastAPI):
     try:
         await init_db()
         logger.info("Database ready (schemas chat + audit)")
-    except Exception as e:                    # the API still starts; /health will say 'degraded'
+    except Exception as e:  # the API still starts; /health will say 'degraded'
         logger.error("Database unavailable at startup: %s", e)
     if settings.load_models_at_startup:
         t0 = time.perf_counter()
         try:
-            await asyncio.to_thread(RagEngine.get)      # heavy loading, off the event loop
+            await asyncio.to_thread(RagEngine.get)  # heavy loading, off the event loop
             logger.info("RAG models loaded in %.1f s", time.perf_counter() - t0)
         except Exception as e:
             logger.error("RAG engine could not be loaded: %s", e)
@@ -62,13 +62,13 @@ app = FastAPI(
     title="Telixia API",
     version=API_VERSION,
     description="Governed RAG copilot for Orange marketing / CRM analysts: grounded answers with "
-                "citations from Orange contract documents, streamed over Server-Sent Events.",
+    "citations from Orange contract documents, streamed over Server-Sent Events.",
     lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=get_api_settings().cors_origins,         # never "*": only the frontend origins
+    allow_origins=get_api_settings().cors_origins,  # never "*": only the frontend origins
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "X-Request-ID"],
@@ -86,15 +86,17 @@ class RequestContextMiddleware:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         incoming = dict(scope.get("headers") or [])
-        request_id = (incoming.get(b"x-request-id", b"").decode("latin-1")[:64] or uuid.uuid4().hex[:12])
+        request_id = incoming.get(b"x-request-id", b"").decode("latin-1")[:64] or uuid.uuid4().hex[:12]
         scope.setdefault("state", {})["request_id"] = request_id
         t0 = time.perf_counter()
 
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
                 headers = list(message.get("headers", []))
-                headers += [(b"x-request-id", request_id.encode("latin-1")),
-                            (b"x-process-time-ms", f"{(time.perf_counter() - t0) * 1000:.1f}".encode())]
+                headers += [
+                    (b"x-request-id", request_id.encode("latin-1")),
+                    (b"x-process-time-ms", f"{(time.perf_counter() - t0) * 1000:.1f}".encode()),
+                ]
                 message = {**message, "headers": headers}
             await send(message)
 
@@ -106,15 +108,22 @@ app.add_middleware(RequestContextMiddleware)
 
 # ------------------------------------------------------------------ error handlers (never a traceback)
 def _error(status: int, error: str, message: str, request: Request, details=None) -> JSONResponse:
-    body = ErrorResponse(error=error, message=message, details=details,
-                         request_id=getattr(request.state, "request_id", None))
+    body = ErrorResponse(
+        error=error, message=message, details=details, request_id=getattr(request.state, "request_id", None)
+    )
     return JSONResponse(status_code=status, content=body.model_dump())
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
-    details = [{"field": ".".join(str(p) for p in e.get("loc", [])[1:]) or "body",
-                "message": e.get("msg"), "type": e.get("type")} for e in exc.errors()]
+    details = [
+        {
+            "field": ".".join(str(p) for p in e.get("loc", [])[1:]) or "body",
+            "message": e.get("msg"),
+            "type": e.get("type"),
+        }
+        for e in exc.errors()
+    ]
     return _error(422, "validation_error", "The request does not match the expected schema.", request, details)
 
 
@@ -126,8 +135,7 @@ async def http_error(request: Request, exc: StarletteHTTPException) -> JSONRespo
 @app.exception_handler(Exception)
 async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
     logger.exception("Unhandled error (request %s)", getattr(request.state, "request_id", "?"))
-    return _error(500, "internal_error", "Unexpected server error. Quote the request_id when reporting it.",
-                  request)
+    return _error(500, "internal_error", "Unexpected server error. Quote the request_id when reporting it.", request)
 
 
 app.include_router(health.router)
@@ -155,4 +163,4 @@ def custom_openapi():
     return schema
 
 
-app.openapi = custom_openapi
+app.openapi = custom_openapi  # type: ignore[method-assign]  # documented FastAPI pattern

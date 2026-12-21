@@ -37,7 +37,7 @@ DEMO = [
     "Le forfait 500 Go 5G+ est-il disponible sans engagement ?",
     "What is the withdrawal period after the delivery of equipment bought remotely with an Orange subscription?",
     "Quelle est la dur\u00e9e d'engagement de l'offre S\u00e9rie Sp\u00e9ciale Livebox Fibre ?",
-    "Quel est le prix du forfait 5G de SFR ?",          # out of scope: must be refused
+    "Quel est le prix du forfait 5G de SFR ?",  # out of scope: must be refused
 ]
 STATUS = {
     "ok": "OK - every citation points to a real source",
@@ -59,11 +59,13 @@ def main() -> None:
 
     t0 = time.perf_counter()
     rag = RagPipeline()
-    logger.info(f"Pipeline ready in {time.perf_counter() - t0:.1f}s | LLM {rag.llm.provider}:{rag.llm.model} "
-                f"| lanes {'+'.join(rag.lanes)} | {rag.candidates} candidates -> rerank -> top {rag.top_k}")
+    logger.info(
+        f"Pipeline ready in {time.perf_counter() - t0:.1f}s | LLM {rag.llm.provider}:{rag.llm.model} "
+        f"| lanes {'+'.join(rag.lanes)} | {rag.candidates} candidates -> rerank -> top {rag.top_k}"
+    )
 
     line = "=" * 110
-    for question in (DEMO if args.demo else [" ".join(args.question)]):
+    for question in DEMO if args.demo else [" ".join(args.question)]:
         print(f"\n{line}\nQUESTION : {question}\n{line}\nANSWER   : ", end="", flush=True)
         for piece in rag.stream(question):
             print(piece, end="", flush=True)
@@ -71,20 +73,24 @@ def main() -> None:
         print("\n\nSOURCES")
         for s in r.sources:
             mark = "*" if s["n"] in r.check["cited"] else " "
-            print(f" {mark}[{s['n']}] {s['title']} | {s['section']}  (page {s['page']}, "
-                  f"rerank {s['rerank_score']:.3f})")
+            print(
+                f" {mark}[{s['n']}] {s['title']} | {s['section']}  (page {s['page']}, rerank {s['rerank_score']:.3f})"
+            )
             if args.show_context:
                 print("      " + s["text"][:600].replace("\n", "\n      ") + ("..." if len(s["text"]) > 600 else ""))
         print(f"\nCHECK    : {STATUS.get(r.check['status'], r.check['status'])}   (* = cited)")
         t = r.timings
-        stages = " | ".join(f"{k} {t[k]:.0f}" for k in ("encode", "dense", "bm25", "sparse", "rrf", "rerank")
-                            if k in t)
+        stages = " | ".join(f"{k} {t[k]:.0f}" for k in ("encode", "dense", "bm25", "sparse", "rrf", "rerank") if k in t)
         usage = ""
         if r.usage is not None:
-            usage = (f" | tokens in {getattr(r.usage, 'prompt_tokens', '?')} "
-                     f"out {getattr(r.usage, 'completion_tokens', '?')}")
-        print(f"LATENCY  : {stages} | LLM first token {t.get('ttft', 0):.0f} | generation "
-              f"{t.get('generation', 0):.0f} | total {t.get('total', 0):.0f} ms{usage}\n{line}")
+            usage = (
+                f" | tokens in {getattr(r.usage, 'prompt_tokens', '?')} "
+                f"out {getattr(r.usage, 'completion_tokens', '?')}"
+            )
+        print(
+            f"LATENCY  : {stages} | LLM first token {t.get('ttft', 0):.0f} | generation "
+            f"{t.get('generation', 0):.0f} | total {t.get('total', 0):.0f} ms{usage}\n{line}"
+        )
 
 
 if __name__ == "__main__":

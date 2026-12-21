@@ -62,11 +62,9 @@ def show(query, rankings, payloads, cands, timings, top_k, lanes, k, skipped=())
     for r, c in enumerate(cands[:top_k], 1):
         ranks = " ".join(f"{SHORT[ln]}:{c.ranks.get(ln, '-')}" for ln in lanes)
         print(f"  {r}. RRF {c.rrf_score:.4f} [{ranks}] {label(c.payload)}")
-        print(textwrap.indent(textwrap.fill(" ".join(str(c.payload.get('text', '')).split())[:220], 84),
-                              "       "))
+        print(textwrap.indent(textwrap.fill(" ".join(str(c.payload.get("text", "")).split())[:220], 84), "       "))
     if skipped:
-        print(f"\n(lane skipped: {', '.join(skipped)} - question not in the corpus language, "
-              f"BM25 is monolingual)")
+        print(f"\n(lane skipped: {', '.join(skipped)} - question not in the corpus language, BM25 is monolingual)")
     stages = " | ".join(f"{k} {v:.1f} ms" for k, v in timings.items())
     print(f"\nLatency: {stages} | retrieval total {sum(timings.values()):.0f} ms\n{line}")
 
@@ -87,24 +85,36 @@ def main() -> None:
         ap.error("give a question in quotes, or use --demo")
 
     settings = get_settings()
-    client = QdrantClient(url=settings.qdrant_url,
-                          api_key=settings.qdrant_api_key.get_secret_value(), timeout=30)
+    client = QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key.get_secret_value(), timeout=30)
     t0 = time.perf_counter()
     bm25 = BM25Index.from_jsonl(CHUNKS)
-    logger.info(f"BM25 index: {len(bm25)} chunks, {len(bm25.idf)} terms, "
-                f"built in {(time.perf_counter() - t0) * 1000:.0f} ms")
+    logger.info(
+        f"BM25 index: {len(bm25)} chunks, {len(bm25.idf)} terms, built in {(time.perf_counter() - t0) * 1000:.0f} ms"
+    )
     t0 = time.perf_counter()
     embedder = Embedder(settings.embedding_model)
     logger.info(f"BGE-M3 loaded in {time.perf_counter() - t0:.1f}s")
     retriever = HybridRetriever(client, embedder, bm25, k=args.k, lang_aware=not args.no_lang_aware)
 
-    where = {k: v for k, v in (("doc_type", args.doc_type), ("offer_line", args.offer_line),
-                               ("language", args.language)) if v}
-    retriever.search("warm-up", lanes=tuple(args.lanes))      # first call is slower (lazy init)
-    for query in (DEMO if args.demo else [" ".join(args.query)]):
+    where = {
+        k: v
+        for k, v in (("doc_type", args.doc_type), ("offer_line", args.offer_line), ("language", args.language))
+        if v
+    }
+    retriever.search("warm-up", lanes=tuple(args.lanes))  # first call is slower (lazy init)
+    for query in DEMO if args.demo else [" ".join(args.query)]:
         res = retriever.search(query, top_n=20, where=where or None, lanes=tuple(args.lanes))
-        show(query, res.rankings, res.payloads, res.candidates, res.timings, args.top_k, args.lanes, args.k,
-             retriever.last_skipped)
+        show(
+            query,
+            res.rankings,
+            res.payloads,
+            res.candidates,
+            res.timings,
+            args.top_k,
+            args.lanes,
+            args.k,
+            retriever.last_skipped,
+        )
 
 
 if __name__ == "__main__":

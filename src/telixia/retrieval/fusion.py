@@ -18,15 +18,16 @@ from __future__ import annotations
 from collections import defaultdict
 
 
-def rrf(rankings: dict[str, list[str]], k: int = 60, limit: int | None = None
-        ) -> list[tuple[str, float, dict[str, int]]]:
+def rrf(
+    rankings: dict[str, list[str]], k: int = 60, limit: int | None = None
+) -> list[tuple[str, float, dict[str, int]]]:
     """rankings: {method: [doc ids, best first]} ->
     [(doc_id, rrf_score, {method: rank}), ...] sorted by rrf_score."""
     scores: dict[str, float] = defaultdict(float)
     ranks: dict[str, dict[str, int]] = defaultdict(dict)
     for method, ids in rankings.items():
         for rank, doc_id in enumerate(ids, 1):
-            if method in ranks[doc_id]:          # duplicate id in one list: keep the best rank
+            if method in ranks[doc_id]:  # duplicate id in one list: keep the best rank
                 continue
             scores[doc_id] += 1.0 / (k + rank)
             ranks[doc_id][method] = rank

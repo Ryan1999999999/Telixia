@@ -26,29 +26,39 @@ class Candidate:
     id: str
     payload: dict
     rrf_score: float
-    ranks: dict[str, int] = field(default_factory=dict)    # rank in each lane (1 = best)
+    ranks: dict[str, int] = field(default_factory=dict)  # rank in each lane (1 = best)
 
 
 @dataclass
 class HybridResult:
-    candidates: list[Candidate]                 # fused list, best first
-    rankings: dict[str, list[str]]              # each lane's ids, best first
-    payloads: dict[str, dict]                   # id -> payload
-    timings: dict[str, float]                   # stage -> ms
+    candidates: list[Candidate]  # fused list, best first
+    rankings: dict[str, list[str]]  # each lane's ids, best first
+    payloads: dict[str, dict]  # id -> payload
+    timings: dict[str, float]  # stage -> ms
 
 
 def qdrant_filter(where: dict | None):
     if not where:
         return None
     from qdrant_client import models
-    return models.Filter(must=[models.FieldCondition(key=k, match=models.MatchValue(value=v))
-                               for k, v in where.items()])
+
+    return models.Filter(
+        must=[models.FieldCondition(key=k, match=models.MatchValue(value=v)) for k, v in where.items()]
+    )
 
 
 class HybridRetriever:
-    def __init__(self, client, embedder, bm25: BM25Index, collection: str = "telixia_docs",
-                 k: int = 60, lane_limit: int = 20, corpus_language: str = "fr",
-                 lang_aware: bool = True):
+    def __init__(
+        self,
+        client,
+        embedder,
+        bm25: BM25Index,
+        collection: str = "telixia_docs",
+        k: int = 60,
+        lane_limit: int = 20,
+        corpus_language: str = "fr",
+        lang_aware: bool = True,
+    ):
         self.client, self.embedder, self.bm25 = client, embedder, bm25
         self.collection, self.k, self.lane_limit = collection, k, lane_limit
         # BM25 matches exact words, so it is monolingual: an English question only matches the
@@ -56,14 +66,14 @@ class HybridRetriever:
         # the lexical lane is skipped (the dense lane is cross-lingual).
         self.corpus_language, self.lang_aware = corpus_language, lang_aware
         self.last_skipped: list[str] = []
-        self.last_scores: dict[str, dict[str, float]] = {}     # lane -> {id: raw score}
+        self.last_scores: dict[str, dict[str, float]] = {}  # lane -> {id: raw score}
 
     def use_bm25(self, query: str) -> bool:
         return not self.lang_aware or detect_language(query, self.corpus_language) == self.corpus_language
 
-    def lane_rankings(self, query: str, where: dict | None = None,
-                      lanes: tuple[str, ...] = ("dense", "bm25"), encoded=None
-                      ) -> tuple[dict[str, list[str]], dict[str, dict], dict[str, float]]:
+    def lane_rankings(
+        self, query: str, where: dict | None = None, lanes: tuple[str, ...] = ("dense", "bm25"), encoded=None
+    ) -> tuple[dict[str, list[str]], dict[str, dict], dict[str, float]]:
         """Runs each lane: ({lane: [ids]}, {id: payload}, {stage: ms})."""
         from qdrant_client import models
 
@@ -81,11 +91,15 @@ class HybridRetriever:
         for lane in ("dense", "sparse"):
             if lane not in lanes:
                 continue
-            vector = enc.dense if lane == "dense" else models.SparseVector(
-                indices=enc.sparse_indices, values=enc.sparse_values)
+            vector = (
+                enc.dense
+                if lane == "dense"
+                else models.SparseVector(indices=enc.sparse_indices, values=enc.sparse_values)
+            )
             t0 = time.perf_counter()
-            res = self.client.query_points(self.collection, query=vector, using=lane,
-                                           query_filter=flt, limit=self.lane_limit, with_payload=True)
+            res = self.client.query_points(
+                self.collection, query=vector, using=lane, query_filter=flt, limit=self.lane_limit, with_payload=True
+            )
             timings[lane] = (time.perf_counter() - t0) * 1000
             rankings[lane] = [str(p.id) for p in res.points]
             self.last_scores[lane] = {str(p.id): p.score for p in res.points}
@@ -104,9 +118,15 @@ class HybridRetriever:
                 payloads.setdefault(doc_id, self.bm25.payload(doc_id))
         return rankings, payloads, timings
 
-    def search(self, query: str, top_n: int = 20, where: dict | None = None,
-               lanes: tuple[str, ...] = ("dense", "bm25"), k: int | None = None, encoded=None
-               ) -> HybridResult:
+    def search(
+        self,
+        query: str,
+        top_n: int = 20,
+        where: dict | None = None,
+        lanes: tuple[str, ...] = ("dense", "bm25"),
+        k: int | None = None,
+        encoded=None,
+    ) -> HybridResult:
         rankings, payloads, timings = self.lane_rankings(query, where, lanes, encoded)
         t0 = time.perf_counter()
         fused = rrf(rankings, k=k or self.k, limit=top_n)

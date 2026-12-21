@@ -1,0 +1,49 @@
+# Tooling configuration (session 6): Ruff (lint + format), Mypy (static typing), coverage.
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+extend-exclude = ["frontend", "data", "infra", "eval/_shims", ".venv"]
+
+[tool.ruff.lint]
+# E/W pycodestyle, F pyflakes (unused imports, undefined names), I isort, B bugbear (likely bugs),
+# UP pyupgrade (modern syntax), SIM simplifications, RUF Ruff-specific checks.
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = [
+    "RUF001", "RUF002", "RUF003",   # French text: ambiguous unicode (’, é...) is intended
+    "B008",                         # FastAPI idiom: Depends()/Query() in parameter defaults
+    "UP017",                        # timezone.utc kept: explicit and valid on every Python 3
+    "E501",                         # line length is enforced by `ruff format`; the only longer lines
+                                    # are string literals it cannot split (LLM prompt, report text)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"backend/tests/conftest.py" = ["E402"]      # env vars must be set before the app is imported
+"backend/app/models/*.py" = ["RUF012"]      # SQLAlchemy declarative: __table_args__ is a class-level dict
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "telixia", "main", "tests"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.11"
+plugins = ["pydantic.mypy"]
+mypy_path = "backend:src"
+explicit_package_bases = true
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+check_untyped_defs = true
+no_implicit_optional = true
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_empty = true
+exclude_lines = ["pragma: no cover", "if __name__ == .__main__.:", "if TYPE_CHECKING:"]
