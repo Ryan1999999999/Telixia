@@ -1,0 +1,141 @@
+# ==============================================================================
+# Telixia — production stack, local deployment (session 7)
+#
+#   docker compose -f docker-compose.prod.yml up --build -d
+#   docker compose -f docker-compose.prod.yml ps        -> every service "Up (healthy)"
+#
+#   qdrant (vectors) ─┐
+#                     ├─► api (FastAPI + RAG engine, SSE) ─► frontend (Next.js)
+#   db (PostgreSQL) ──┘
+#
+# Same project name, service names and volumes as docker-compose.yml: the vectors and documents already
+# indexed in development are reused, nothing has to be re-ingested.
+# Secrets come from .env (never committed). Every port is bound to 127.0.0.1 (not exposed on the LAN).
+# ==============================================================================
+
+name: telixia
+
+services:
+  # ---------------------------------------------------------------------------- vector database
+  qdrant:
+    image: qdrant/qdrant:${QDRANT_VERSION:-v1.13.0}
+    container_name: telixia-qdrant
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${QDRANT_HTTP_PORT:-6333}:6333"
+      - "127.0.0.1:${QDRANT_GRPC_PORT:-6334}:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    environment:
+      - QDRANT__SERVICE__ENABLE_STATIC_CONTENT=true
+      - QDRANT__SERVICE__API_KEY=${QDRANT_API_KEY:?QDRANT_API_KEY missing in .env}
+    networks:
+      - backend-net
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333 && echo -e \"GET /healthz HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && cat <&3 | grep -q \"200 OK\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ---------------------------------------------------------------------------- relational database
+  db:
+    image: postgres:16-alpine
+    container_name: telixia-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER missing in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD missing in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB missing in .env}
+      TELIXIA_RO_PASSWORD: ${TELIXIA_RO_PASSWORD:?TELIXIA_RO_PASSWORD missing in .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - backend-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ---------------------------------------------------------------------------- API (FastAPI + RAG engine)
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.backend
+    image: telixia-api:latest
+    container_name: telixia-api
+    restart: unless-stopped
+    env_file: .env                      # LLM key, Qdrant key, Postgres password... (runtime only)
+    environment:                        # inside the network, services are reached by name
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      QDRANT_HOST: qdrant
+      QDRANT_HTTP_PORT: "6333"
+      API_CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      RAG_CACHE: ${RAG_CACHE:-1}
+      # Model names, not Windows paths: .env may point to C:/Users/... snapshots for the dev machine.
+      # With HF_HOME + offline mode, these names resolve to the cache mounted below.
+      EMBEDDING_MODEL: BAAI/bge-m3
+      RERANKER_MODEL: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
+      HF_HOME: /hf
+      HF_HUB_OFFLINE: "1"               # models are already in the cache: no network call at startup
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      - ./data:/app/data                # BM25 index + parent sections (data/processed), answer cache
+      # Hugging Face cache of the host (BGE-M3 + reranker already downloaded): no 2.7 GB download.
+      # On Windows the default is %USERPROFILE%\.cache\huggingface; elsewhere set HF_CACHE_DIR in .env.
+      - ${HF_CACHE_DIR:-${USERPROFILE}/.cache/huggingface}:/hf
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    networks:
+      - backend-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 240s                # model loading: ~15 s warm, up to ~2 min cold
+
+  # ---------------------------------------------------------------------------- web UI (Next.js)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000   # called by the browser, baked at build time
+    image: telixia-frontend:latest
+    container_name: telixia-frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - backend-net
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  qdrant_data:
+    driver: local
+  postgres_data:
+    driver: local
+
+networks:
+  backend-net:
+    driver: bridge

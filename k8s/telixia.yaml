@@ -1,0 +1,406 @@
+# ==============================================================================
+# Telixia on Kubernetes (session 7, excellence option) — tested target: Docker Desktop's built-in cluster
+#
+#   Ingress (nginx) telixia.localhost
+#     /api, /health, /docs, /openapi.json ─► backend Service ─► Deployment (HPA 1–3, FastAPI + SSE)
+#     /                                   ─► frontend Service ─► Deployment (2 replicas, Next.js)
+#   qdrant   StatefulSet + PVC (HNSW index)        postgres StatefulSet + PVC
+#
+# Secrets are NOT in this file: they come from .env (kubectl create secret ... --from-env-file=.env).
+# Setup and data loading: see k8s/README.md.
+# ==============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: telixia
+---
+# ----------------------------------------------------------------- non-secret configuration
+# Loaded AFTER the secret in envFrom: these keys override the .env values (localhost -> service names).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: telixia-config
+  namespace: telixia
+data:
+  POSTGRES_HOST: "postgres"
+  POSTGRES_PORT: "5432"
+  QDRANT_HOST: "qdrant"
+  QDRANT_HTTP_PORT: "6333"
+  API_CORS_ORIGINS: "http://telixia.localhost"
+  RAG_CACHE: "1"
+  EMBEDDING_MODEL: "BAAI/bge-m3"
+  RERANKER_MODEL: "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+  HF_HOME: "/hf"
+  HF_HUB_OFFLINE: "1"
+  TRANSFORMERS_OFFLINE: "1"
+---
+# ----------------------------------------------------------------- Qdrant (vector database)
+apiVersion: v1
+kind: Service
+metadata:
+  name: qdrant
+  namespace: telixia
+spec:
+  clusterIP: None                      # headless: stable DNS name for the StatefulSet pod
+  selector:
+    app: qdrant
+  ports:
+    - name: http
+      port: 6333
+    - name: grpc
+      port: 6334
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: qdrant
+  namespace: telixia
+spec:
+  serviceName: qdrant
+  replicas: 1
+  selector:
+    matchLabels:
+      app: qdrant
+  template:
+    metadata:
+      labels:
+        app: qdrant
+    spec:
+      containers:
+        - name: qdrant
+          image: qdrant/qdrant:v1.13.0
+          ports:
+            - containerPort: 6333
+            - containerPort: 6334
+          env:
+            - name: QDRANT__SERVICE__API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: telixia-secrets
+                  key: QDRANT_API_KEY
+          volumeMounts:
+            - name: qdrant-storage
+              mountPath: /qdrant/storage
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 6333
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+  volumeClaimTemplates:
+    - metadata:
+        name: qdrant-storage
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi
+---
+# ----------------------------------------------------------------- PostgreSQL 16
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: telixia
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: telixia
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: telixia-secrets      # POSTGRES_USER / PASSWORD / DB, TELIXIA_RO_PASSWORD
+          env:
+            - name: PGDATA                 # sub-folder: the volume root holds lost+found
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+            - name: init-scripts           # schemas + read-only role, first start only
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+      volumes:
+        - name: init-scripts
+          configMap:
+            name: telixia-pg-init
+            defaultMode: 0755
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 2Gi
+---
+# ----------------------------------------------------------------- backend (FastAPI + RAG engine)
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: telixia
+spec:
+  type: ClusterIP
+  selector:
+    app: backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: telixia
+  labels:
+    app: backend
+spec:
+  replicas: 1                          # the HPA takes over (1 to 3)
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0                # zero-downtime update: the new pod must be ready first
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: api
+          image: telixia-api:latest    # built locally by docker compose (shared image store)
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: telixia-secrets
+            - configMapRef:
+                name: telixia-config   # last: overrides POSTGRES_HOST / QDRANT_HOST from .env
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: hf-cache
+              mountPath: /hf
+            - name: data
+              mountPath: /app/data
+          startupProbe:                # model loading: up to 6 min before liveness applies
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 10
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 500m
+              memory: 3Gi              # BGE-M3 + cross-encoder in memory
+            limits:
+              cpu: "2"
+              memory: 5Gi
+      volumes:
+        # Docker Desktop exposes the Windows drives under /run/desktop/mnt/host/<drive>/...
+        # Adapt the user name if needed (see k8s/README.md).
+        - name: hf-cache
+          hostPath:
+            path: /run/desktop/mnt/host/c/Users/sghai/.cache/huggingface
+            type: Directory
+        - name: data
+          hostPath:
+            path: /run/desktop/mnt/host/c/Users/sghai/telixia/data
+            type: Directory
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: backend
+  namespace: telixia
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: backend
+  minReplicas: 1
+  maxReplicas: 3                       # each pod holds ~3 GB of models; the free LLM quota is shared
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+# ----------------------------------------------------------------- frontend (Next.js standalone)
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: telixia
+spec:
+  type: ClusterIP
+  selector:
+    app: frontend
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: telixia
+  labels:
+    app: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: web
+          image: telixia-frontend:k8s  # built with NEXT_PUBLIC_API_URL=http://telixia.localhost
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 3000
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+---
+# ----------------------------------------------------------------- ingress (nginx)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: telixia
+  namespace: telixia
+  annotations:
+    # SSE: no proxy buffering (tokens must reach the browser as they are produced) and long timeouts
+    # (the free LLM can take tens of seconds before the first token).
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: telixia.localhost
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 8000
+          - path: /health
+            pathType: Exact
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 8000
+          - path: /docs
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 8000
+          - path: /openapi.json
+            pathType: Exact
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 8000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 3000

@@ -1,0 +1,37 @@
+# Build context of the backend image = repository root. Only src/ and backend/ are needed:
+# everything else stays out (smaller context, faster builds, and no secret ever enters an image).
+
+# secrets
+.env
+*.env
+!.env.example
+
+# local environments & caches
+.venv/
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# data: mounted at runtime (./data -> /app/data), never baked into the image
+data/
+
+# not used by the API image
+frontend/
+eval/
+scripts/
+docs/
+tests/
+k8s/
+infra/
+.github/
+.git/
+*.md
+backend/tests/
+backend/requests/
+backend/scripts/
+backend/api_tests.http

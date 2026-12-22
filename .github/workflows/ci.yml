@@ -1,9 +1,10 @@
-# Continuous Integration & quality gate (session 6).
+# Continuous Integration & quality gate (sessions 6 and 7).
 #
 #   lint ──┐
-#          ├──► test (pytest + coverage >= 80 %) ──► quality gate passed
+#          ├──► test (pytest + coverage >= 80 %)
 #   types ─┘
-#   frontend (ESLint + TypeScript + Next.js build), in parallel
+#   frontend (ESLint + TypeScript + Next.js build)
+#   docker   (builds the production images: API + UI), in parallel
 #
 # Hermetic: no database, no Qdrant, no model, no LLM call, no secret needed (see backend/tests/conftest.py).
 # Branch protection on main ("Require status checks to pass") makes these jobs block any failing merge.
@@ -12,7 +13,7 @@ name: CI
 
 on:
   push:
-    branches: ["main", "develop", "s6-*"]
+    branches: ["main", "develop", "s6-*", "s7-*"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
@@ -28,6 +29,7 @@ jobs:
   lint:
     name: Lint & format (Ruff)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -42,6 +44,7 @@ jobs:
   typecheck:
     name: Static typing (Mypy)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -57,6 +60,7 @@ jobs:
     name: Pytest async & coverage
     needs: [lint, typecheck]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: backend
@@ -75,7 +79,7 @@ jobs:
           --cov-report=term-missing --cov-report=xml --cov-fail-under=80
       - name: Upload coverage report
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: coverage-xml
           path: backend/coverage.xml
@@ -84,6 +88,7 @@ jobs:
   frontend:
     name: Frontend (ESLint, TypeScript, build)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
@@ -101,3 +106,22 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+
+  docker:
+    name: Docker images (build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build API image (multi-stage, torch CPU)
+        run: docker build -f backend/Dockerfile.backend -t telixia-api:ci .
+      - name: Build UI image (Next.js standalone)
+        run: docker build -f frontend/Dockerfile.frontend --build-arg NEXT_PUBLIC_API_URL=http://localhost:8000 -t telixia-frontend:ci frontend
+      - name: Image sizes and non-root user
+        run: |
+          docker image ls --format 'table {{.Repository}}:{{.Tag}}\t{{.Size}}' | grep telixia
+          for image in telixia-api:ci telixia-frontend:ci; do
+            user=$(docker image inspect --format '{{.Config.User}}' "$image")
+            echo "$image runs as: $user"
+            test "$user" = "10001:10001"
+          done
