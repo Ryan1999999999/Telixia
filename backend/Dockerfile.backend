@@ -1,0 +1,74 @@
+# syntax=docker/dockerfile:1
+# ==============================================================================
+# Telixia API — multi-stage production image (session 7)
+#
+#   Stage 1 "builder": compilers + a virtualenv with every dependency (torch CPU-only)
+#   Stage 2 "runtime": python:3.11-slim + the virtualenv + the code. No compiler, no pip cache,
+#                      no model weights (mounted at runtime), rootless user 10001.
+#
+# Build context = repository root (the API imports src/telixia):
+#   docker build -f backend/Dockerfile.backend -t telixia-api .
+# ==============================================================================
+
+# ----------------- STAGE 1: builder -----------------
+FROM python:3.11-slim AS builder
+
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    VIRTUAL_ENV=/opt/venv \
+    PATH=/opt/venv/bin:$PATH
+
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN python -m venv /opt/venv && pip install --upgrade pip
+
+# torch first, from the CPU-only index: the default wheel ships CUDA libraries (~2 GB) we never use
+RUN pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+
+COPY backend/requirements-prod.txt /tmp/requirements-prod.txt
+RUN pip install -r /tmp/requirements-prod.txt
+
+# trim the virtualenv: bytecode caches are rebuilt on demand
+RUN find /opt/venv -type d -name "__pycache__" -prune -exec rm -rf {} +
+
+
+# ----------------- STAGE 2: runtime -----------------
+FROM python:3.11-slim AS runtime
+
+ENV VIRTUAL_ENV=/opt/venv \
+    PATH=/opt/venv/bin:$PATH \
+    PYTHONPATH=/app/src:/app/backend \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    HF_HOME=/hf \
+    TOKENIZERS_PARALLELISM=false \
+    TQDM_DISABLE=1
+
+# PYTHONPATH: the RAG engine lives in src/telixia (installed in editable mode on the dev machine),
+# the API in backend/ ("app" package + main.py).
+
+# non-privileged user (uid/gid 10001) owning only what it needs
+RUN groupadd --gid 10001 telixia \
+    && useradd --uid 10001 --gid telixia --create-home --shell /usr/sbin/nologin telixia \
+    && mkdir -p /app/data /hf \
+    && chown -R 10001:10001 /app /hf
+
+COPY --from=builder /opt/venv /opt/venv
+
+WORKDIR /app
+COPY --chown=10001:10001 src ./src
+COPY --chown=10001:10001 backend/main.py ./backend/main.py
+COPY --chown=10001:10001 backend/app ./backend/app
+
+USER 10001:10001
+WORKDIR /app/backend
+EXPOSE 8000
+
+# Python healthcheck (no curl in the image). start-period covers the model loading (BGE-M3 + reranker).
+HEALTHCHECK --interval=15s --timeout=5s --start-period=240s --retries=5 \
+  CMD python -c "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"
+
+# One worker: each worker loads the models (~2.5 GB RAM) and the RAG engine answers one question at a
+# time per process (shared CPU models, free LLM quota). Scale with more containers / pods instead.
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers"]

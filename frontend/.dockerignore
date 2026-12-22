@@ -1,0 +1,11 @@
+node_modules
+.next
+out
+coverage
+.env*.local
+.env
+docs
+README.md
+Dockerfile.frontend
+.dockerignore
+npm-debug.log*

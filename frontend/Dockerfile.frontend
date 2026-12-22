@@ -1,0 +1,51 @@
+# syntax=docker/dockerfile:1
+# ==============================================================================
+# Telixia UI — multi-stage production image (session 7)
+#
+#   Stage 1 "deps":    npm ci (exact versions from package-lock.json)
+#   Stage 2 "builder": next build in standalone mode (only the files the server really needs)
+#   Stage 3 "runner":  node:22-alpine + the standalone server, rootless user 10001
+#
+# NEXT_PUBLIC_API_URL is read by the BROWSER and baked into the JavaScript at build time,
+# so it is a build argument, not a runtime variable:
+#   docker build --build-arg NEXT_PUBLIC_API_URL=http://localhost:8000 -t telixia-frontend frontend
+# ==============================================================================
+
+# ----------------- STAGE 1: deps -----------------
+FROM node:22-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# ----------------- STAGE 2: builder -----------------
+FROM node:22-alpine AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+ARG NEXT_PUBLIC_API_URL=http://localhost:8000
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    NEXT_TELEMETRY_DISABLED=1
+RUN npm run build
+
+# ----------------- STAGE 3: runner -----------------
+FROM node:22-alpine AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+
+RUN addgroup -S -g 10001 telixia && adduser -S -u 10001 -G telixia telixia
+
+COPY --from=builder --chown=10001:10001 /app/public ./public
+COPY --from=builder --chown=10001:10001 /app/.next/standalone ./
+COPY --from=builder --chown=10001:10001 /app/.next/static ./.next/static
+
+USER 10001:10001
+EXPOSE 3000
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3000').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
+CMD ["node", "server.js"]
