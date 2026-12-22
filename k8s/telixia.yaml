@@ -390,8 +390,8 @@ spec:
                 name: backend
                 port:
                   number: 8000
-          - path: /openapi.json
-            pathType: Exact
+          - path: /openapi.json        # a dot is refused in Exact/Prefix paths by ingress-nginx >= 1.12
+            pathType: ImplementationSpecific
             backend:
               service:
                 name: backend
